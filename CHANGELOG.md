@@ -319,8 +319,7 @@ The files on the machine over SysEx (issues #6 and #10). Details and byte layout
 - Proved in simulation. The test version was installed on the project's Tempest on 28 November 2026 and tried there
   over USB with the sequencer stopped: the counts, listings of Beat, Project and Sound folders, a beat file and a
   project file of about 123 KB fetched by name byte for byte equal to the files sent earlier, « not found » for a
-  missing name, a beat by number, the status after a stored sound, and a 70-byte path refused. Not tried: DIN, the
-  sequencer playing. 1.7.1.0 itself is not installed yet.
+  missing name, a beat by number, the status after a stored sound, and a 70-byte path refused. Not tried: DIN. 1.7.1.0 itself was installed the same day and tried over USB with the sequencer playing: the version, the counts, two Sound folder listings, a beat by number and a sound fetched by name answered whole and the playback went on; a stored Sound file was written (status « done », read back identical) but stopped the playback, which started again normally with Play.
 
 ### [1.7.0.0] - 2026-11-21, installed
 

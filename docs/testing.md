@@ -179,8 +179,8 @@ Release by release:
   request `4D 00` answered 36 counts; `49` listed Beats 9, Beats 1, Factory, the Beats root (« Init Beat ») and
   Projects 9; `4B` returned a beat file and a project file of about 123 KB, each byte for byte the file sent to the
   machine earlier; a missing name answered `4F 4B 02`; `49` and `4B` on the Sound folders, the status after a stored
-  Sound file and `4C` answered as simulated; a Sound file with a 70-byte path was refused (`4F 63 06`). Not tried: DIN,
-  the sequencer playing. 1.7.1.0 itself (the same image with its own number) is not installed yet.
+  Sound file and `4C` answered as simulated; a Sound file with a 70-byte path was refused (`4F 63 06`). Not tried: DIN.
+- **1.7.1.0** (28 Nov): 1.7.1.0 itself was installed the same day and tried over USB with the sequencer playing: the version, the counts, two Sound folder listings, a beat by number and a sound fetched by name answered whole and the playback went on; a stored Sound file was written (status « done », read back identical) but stopped the playback, which started again normally with Play.
 
 **Why the last flash page is left out of the comparison**
 

@@ -155,13 +155,11 @@ everyone gets exactly the same image. See the [recipe format](docs/patch-recipe-
 
 ## What is tested
 
-All hardware tests were made on one Tempest, over USB. It now runs Main 1.7.1.0-a, the test build of 1.7.1.0 (the same
-image with 1.7.0.0's number), and Voice 1.5.1.2.
+All hardware tests were made on one Tempest, over USB. It now runs Main 1.7.1.0 and Voice 1.5.1.2.
 
 **Tested on the machine**
 
-- Every Tempester OS release from 1.5.1.0 to 1.7.0.0, installed one after the other, without a programmer; then the
-  test build of 1.7.1.0, whose file commands (folder listings, files by name, counts) were tried by hand.
+- Every Tempester OS release from 1.5.1.0 to 1.7.0.0, installed one after the other, without a programmer; then 1.7.1.0, whose file commands (folder listings, files by name, counts) were tried by hand. With the sequencer playing they are answered and the playback goes on; storing a file stops the playback (Play starts it again).
 - Every Tempester Voice release, each with a full backup before and after.
 - The new functions, including the 1.6.5.0 ones, tried by hand.
 - The app on macOS: Main and Voice installs, the full backup page and the identity card.

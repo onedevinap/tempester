@@ -20,7 +20,7 @@ Contents:
 - **Tempester OS 1.7.1.0** is the latest release: 1.7.0.0 with the files on the machine over SysEx (folder listings,
   a file by name, the counts of every folder, a beat by number, a status after a received file; public issues #6 and
   #10). Its test build, the same image with 1.7.0.0's number, was installed on the project's Tempest and tried there
-  over USB on 28 November 2026, with the sequencer stopped; 1.7.1.0 itself is not installed yet. 1.7.0.0 (the Sound of
+  over USB on 28 November 2026, with the sequencer stopped; 1.7.1.0 itself was installed the same day (with the sequencer playing, the requests are answered and the playback goes on; a stored file stops it). 1.7.0.0 (the Sound of
   any beat and pad read or stored over SysEx, requests `46` and `47`) was installed there from the app on 21 November
   2026 and tried over USB, also with the sequencer playing. The 1.6.5.0 functions were tried by hand on the machine.
   What each release brings:

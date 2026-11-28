@@ -273,8 +273,7 @@ above `0F`: `4F 4C 01`.
 **Rules.** One request or file at a time: wait for its answer or status before the next. Requests are served from the
 machine's main loop; while a long answer is sent (a project) or every folder is counted, the main loop waits. The
 replies leave on the SysEx cable set in System, like the other requests. Ask for the version with `43` first: a
-machine before 1.7.1.0 answers none of these. Tried on the project's Tempest over USB with the sequencer stopped
-(test build 1.7.1.0-a); not over DIN, nor while playing.
+machine before 1.7.1.0 answers none of these. Tried on the project's Tempest over USB, not over DIN. With the sequencer playing, the requests (`43`, `49`, `4B`, `4C`, `4D`) are answered whole and the playback goes on; a stored Sound file (`63`) is written and confirmed but stops the playback, which starts again with Play.
 
 ## Full backup
 

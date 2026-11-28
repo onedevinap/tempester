@@ -139,8 +139,8 @@ What was checked on the machine for the later releases:
   listings of Beats 9, Beats 1, Factory, the Beats root (« Init Beat ») and Projects 9; a beat file and a project
   file of about 123 KB fetched by name, each byte for byte the file sent to the machine earlier; a missing name
   answered « not found »; the Sound folders listed and a sound fetched by name, the status after a stored sound, a
-  beat by number; a Sound file with a 70-byte path refused. 1.7.1.0 is the same image with its own number. Not tried:
-  DIN, the sequencer playing.
+  beat by number; a Sound file with a 70-byte path refused. Not tried: DIN.
+- **1.7.1.0** (28 Nov), the same image with its own number: 1.7.1.0 itself was installed the same day and tried over USB with the sequencer playing: the version, the counts, two Sound folder listings, a beat by number and a sound fetched by name answered whole and the playback went on; a stored Sound file was written (status « done », read back identical) but stopped the playback, which started again normally with Play.
 
 The test versions are kept so that each patch can be checked on its own.
 
@@ -1047,8 +1047,7 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
   deliberately wrong variants refused.
 - **On a machine**: tried with 1.7.1.0-a (28 Nov, USB, sequencer stopped): a beat by number, the status after a stored
   sound.
-- **Limits**: a `62` (Beat file) or `61` (Project file) gets no status. Not tried over DIN or with the sequencer
-  playing.
+- **Limits**: a `62` (Beat file) or `61` (Project file) gets no status. Not tried over DIN. With the sequencer playing (1.7.1.0, USB), the requests are answered and the playback goes on; a stored file stops it.
 
 ### n°77: a Sound file path longer than 63 bytes is refused
 
@@ -1107,8 +1106,7 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
   variants refused.
 - **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): a beat file and a project file of about 123 KB, each byte for
   byte the file sent to the machine earlier.
-- **Limits**: one request at a time; the main loop waits while a project is sent. Not tried over DIN or with the
-  sequencer playing.
+- **Limits**: one request at a time; the main loop waits while a project is sent. Not tried over DIN. With the sequencer playing (1.7.1.0, USB), the requests are answered and the playback goes on; a stored file stops it.
 
 ### n°82: the number of files in every folder (SysEx `4D`)
 
