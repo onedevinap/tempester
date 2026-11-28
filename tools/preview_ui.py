@@ -126,7 +126,7 @@ LIBRARY_DEMO = r"""
       { label: "07 Groove 07 house", kind: "beats", verdict: "identical", name: "Groove 07 house", place: "Groove 07 house.syx", in_batch: false, existing_date: BASE + 20000, candidate_date: BASE + 400000, newer: true } ] });
   A.lib_send_check = (a) => ({ event: "lib_send_plan", kind: a[0], id: a[1], status: "unknown", changed: false, item: "Kick 100 v1", from: a[0] + "/Kick 100 v1.syx",
     machine: "Fake Kick", token: "a".repeat(64),
-    lines: ["Sending replaces the machine's current sound \"Fake Kick\", which is NOT in your library. It is first saved as \"auto backup <date>\" in the history of the machine's current sound (Library > Auto backups), then \"Kick 100 v1\" is sent."] });
+    lines: ["Replaces the sound \"Fake Kick\" on Live, NOT on the computer: it is backed up first (Auto backups)."] });
   // Sending a whole project: p1 may be misread by the machine's OS (warning), p2 uses no list, p3 is on an OS with the fix.
   const PROJECT_GUARD = { p1: "at_risk", p2: "no_risk", p3: "fixed" };
   A.lib_project_check = (a) => {
@@ -136,12 +136,12 @@ LIBRARY_DEMO = r"""
       status: "unknown", changed: false, item: "Project 2026-11-0" + a[0].slice(1), from: "projects/Project 2026-11-0" + a[0].slice(1) + ".syx",
       token: "b".repeat(64), beats: partial ? 12 : 16, total: 16, lists_used: [guard !== "no_risk", guard === "at_risk", false, false],
       guard, installed: guard === "fixed" ? "Tempester 1.6.2.0" : null,
-      lines: ["Sending replaces the machine's whole project in RAM: its beats, their sounds and its 4 Play Lists. It is not saved to the machine's flash until you save it there.",
-        ...(partial ? ["The file holds 12 of 16 beats: beat(s) 5, 6, 7, 8 are not sent and keep their current content on the machine."] : []),
-        "The machine's current project is NOT in your library. It is first saved as \"auto backup <date>\" (Library > Projects > Auto backups), then the project is sent."],
-      warning: guard === "at_risk" ? ["The machine's OS may misread Play Lists: lists after a used one can come back wrong; beats and sounds are not affected.",
-        "The app has no record of the OS installed on the machine (the OS update page records it after a send).", "This project uses Play List(s) 1, 2."] : [],
-      without_lists: ["Send without Play Lists: the project goes with its 4 Play Lists empty. The receiver reads empty lists correctly, so nothing can shift, but it also writes them: the machine's own 4 Play Lists become empty (the machine then fills an empty Play List 1 with the selected beat as step 1)."] };
+      lines: ["Replaces the whole project on Live: its beats, sounds and 4 Play Lists. Save it on the Tempest to keep it after power-off.",
+        ...(partial ? ["The file holds 12 of 16 beats: beat(s) 5, 6, 7, 8 keep their current content on the Tempest."] : []),
+        "The project on Live is NOT on the computer: it is backed up first (Projects > Auto backups)."],
+      warning: guard === "at_risk" ? ["The Tempest's OS may misread Play Lists: lists after a used one can come back wrong; beats and sounds are not affected.",
+        "The app does not know the Tempest's OS: update it from the OS page (Tempester 1.6.2.0 or later).", "This project uses Play List(s) 1, 2."] : [],
+      without_lists: ["Send without Play Lists: safe, but the Tempest's 4 Play Lists become empty (Play List 1 then holds the selected beat)."] };
   };
   A.lib_project_send = () => {
     const total = 124000, beats = 16;
@@ -157,17 +157,31 @@ LIBRARY_DEMO = r"""
       }
       emit({ state: "sending", message, sent: Math.round((total * message) / (beats + 1)) });
     }, 250);
-    return { event: "lib_done", title: "Send project to the machine", lines: ["Sent (EXAMPLE): nothing was really sent."] };
+    return { event: "lib_done", title: "Send project", lines: ["Sent (EXAMPLE): nothing was really sent."] };
   };
   A.lib_project_cancel = () => {
     clearInterval(window.__sendTimer);
     return { event: "project_send", state: "cancelled", beats: 16, sent: 41000, total: 124000 };
   };
   A.lib_project_verify = () => ({ event: "project_verify", state: "differ", beats_compared: 16,
-    lines: ["The machine does NOT hold exactly what was sent: 3 difference(s)."],
+    lines: ["The Tempest does NOT have exactly what was sent: 3 difference(s)."],
     differences: ["Play List 2 differs: its End word, step(s) 1, 2, 3", "Play List 3 differs: its name", "Play List 4: empty in the sent project, used on the machine"],
     notes: [] });
-  A.lib_rename = (a) => ({ event: "lib_done", title: "Rename", lines: ["Renamed sound \"Kick 100 v1\" to \"" + a[1] + "\": the name inside the data (20 characters, padded with spaces) and the file changed together. The previous version is kept in its history. To undo: rename it back, or restore the previous version from its History."] });
+  // The machine's side of the two-pane page: a Sound folder lists three names (one the machine cannot be asked for),
+  // a beat or project folder two, the counts answer every folder; Live's sound is one of the library's.
+  A.lib_machine_list = (a) => a[0] === "sounds"
+    ? { event: "machine_folder", kind: "sounds", folder_name: a[1], total: 3, names: [
+        { name: "Kick 100 v1", hex: "4b69636b", requestable: true }, { name: "Big Snare", hex: "426967", requestable: true },
+        { name: "Café Hit", hex: "436166e9", requestable: false } ] }
+    : { event: "machine_folder", kind: a[0], folder_name: a[1], total: 2, names: [
+        { name: "EXAMPLE Groove", hex: "4558", requestable: true }, { name: "EXAMPLE Song", hex: "4559", requestable: true } ] };
+  A.lib_machine_counts = () => ({ event: "machine_counts", available: true, many: 16382,
+    sounds: { Kicks: 116, Snares: 110, HiHats: 64, Toms: 40, Cymbals: 22, Percussion: 75, Noise: 18, Bass: 50, Lead: 33,
+      Misc: 12, "User 1": 3, "User 2": 0, "User 3": 0, "User 4": 1 },
+    beats: { Factory: 120, "Beats 1": 4, "Beats 9": 1, "Top level": 1 },
+    projects: { Factory: 8, "Projects 9": 2, "Top level": 0 } });
+  A.fetch_sound = () => ({ event: "sound", name: "Kick 100 v1", hash: ("0123456789abcdef0").repeat(4).slice(0, 64), values: [] });
+  A.lib_rename = (a) =>({ event: "lib_done", title: "Rename", lines: ["Renamed sound \"Kick 100 v1\" to \"" + a[1] + "\". To undo: rename it back, or restore it from History."] });
 })();
 """
 

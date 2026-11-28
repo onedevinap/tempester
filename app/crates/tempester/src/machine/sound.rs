@@ -11,6 +11,7 @@ use super::Machine;
 use crate::command::{Command, Kind};
 use crate::error::AppError;
 use crate::event::Event;
+use crate::library::inspect::inspect;
 use crate::library::{name_refusal, named_data, now_secs};
 
 const SOUND_TIMEOUT: Duration = Duration::from_secs(3);
@@ -42,14 +43,22 @@ impl Machine {
         match sound_message::decode(&reply) {
             Ok(SoundMessage::Current(sound)) => Ok(sound),
             _ => Err(AppError::Invalid(
-                "the machine's answer is not a sound".into(),
+                "the Tempest's answer is not a sound".into(),
             )),
         }
     }
 
     fn fetch_sound(&mut self) -> Result<(), AppError> {
         let sound = self.query_sound()?;
-        self.emit(sound_event("sound", &sound));
+        // The hash the library knows it by, so that the page can tell whether the machine's sound is in it.
+        let hash = inspect(
+            Kind::Sounds,
+            &sound_message::encode_current(&sound),
+            "machine",
+        )
+        .map(|facts| facts.hash)
+        .ok();
+        self.emit(sound_event("sound", &sound).with("hash", hash));
         self.edit_synced(&sound);
         self.fetched_sound = Some(sound);
         self.fetched_sound_at = now_secs();
@@ -58,7 +67,7 @@ impl Machine {
 
     fn save_sound(&mut self, name: &str) -> Result<(), AppError> {
         let sound = self.fetched_sound.as_ref().ok_or(AppError::Precondition(
-            "fetch the sound from the machine first",
+            "ask the Tempest for its sound first",
         ))?;
         let name = name.trim();
         if let Some(why) = name_refusal(name) {

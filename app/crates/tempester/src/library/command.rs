@@ -1,6 +1,7 @@
 //! The library commands the page sends (`lib_*`): one line each, arguments after tabs, lists of ids joined by
 //! commas. Everything is checked here, at the entrance: an id is a short plain word, a number is a number.
 
+use super::machine_folder::is_library_folder;
 use super::model::kind_from_name;
 use super::plan::{OnIdentical, OnModified, OnNew, Policy};
 use crate::command::{CommandError, Kind};
@@ -115,6 +116,35 @@ pub enum LibCommand {
         id: String,
         machine: String,
     },
+    /// Stores a library sound as a file in one of the machine's 14 Sound folders (public issue #10).
+    StoreOnMachine {
+        id: String,
+        folder: String,
+    },
+    /// Lists a folder of the machine as it holds it (`Kicks`, `Beats 3`, `Top level`...; Tempester 1.7.1.0). The name
+    /// is mapped to its folder code by `machine_folders::folder_request`, the only place that knows the folders.
+    MachineList {
+        kind: Kind,
+        folder: String,
+    },
+    /// Fetches these files of a machine folder into the library (names as raw bytes; given in hex on the line).
+    MachineFetch {
+        kind: Kind,
+        folder: String,
+        names: Vec<Vec<u8>>,
+    },
+    /// The file count of every folder of the machine (Tempester 1.7.1.0, n°82): one `machine_counts` event.
+    MachineCounts,
+    /// The library folder the next fetch is saved into (`None`: unfiled).
+    FetchInto {
+        kind: Kind,
+        folder: Option<String>,
+    },
+    /// Files items in a library folder named after a machine folder (index only, no file moves).
+    SortInto {
+        ids: Vec<String>,
+        folder: String,
+    },
 }
 
 /// How a project goes to the machine (`lib_project_send`).
@@ -183,6 +213,55 @@ impl Line<'_> {
         let text = self.args[at];
         text.parse::<usize>()
             .map_err(|_| self.bad(format!("\"{text}\" is not a number")))
+    }
+
+    /// A folder name of the machine or of the library: short plain text, never a path.
+    fn folder(&self, at: usize) -> Result<String, CommandError> {
+        let text = self.args[at];
+        let plain = !text.is_empty()
+            && text.len() <= MAX_ID_LEN
+            && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' ');
+        plain
+            .then(|| text.to_string())
+            .ok_or_else(|| self.bad(format!("\"{text}\" is not a folder name")))
+    }
+
+    /// A folder the library sorts items of `kind` into (`library::machine_folder`).
+    fn library_folder(&self, kind: Kind, at: usize) -> Result<String, CommandError> {
+        let folder = self.folder(at)?;
+        if is_library_folder(kind, &folder) {
+            Ok(folder)
+        } else {
+            Err(self.bad(format!("\"{folder}\" is not a library folder")))
+        }
+    }
+
+    /// Any of the three kinds (`kind` refuses projects: they have their own send).
+    fn any_kind(&self, at: usize) -> Result<Kind, CommandError> {
+        kind_from_name(self.args[at])
+            .ok_or_else(|| self.bad("expected sounds, beats or projects".into()))
+    }
+
+    /// Comma-separated names, each in hex: the raw bytes of a machine file name (any byte the machine listed).
+    fn hex_names(&self, at: usize) -> Result<Vec<Vec<u8>>, CommandError> {
+        let list = self.args.get(at).copied().unwrap_or_default();
+        let names: Option<Vec<Vec<u8>>> = list
+            .split(',')
+            .filter(|part| !part.is_empty())
+            .map(|part| {
+                (part.len() % 2 == 0)
+                    .then(|| {
+                        (0..part.len())
+                            .step_by(2)
+                            .map(|i| u8::from_str_radix(&part[i..i + 2], 16).ok())
+                            .collect::<Option<Vec<u8>>>()
+                    })
+                    .flatten()
+            })
+            .collect();
+        names
+            .filter(|n| !n.is_empty())
+            .ok_or_else(|| self.bad("names must be hex pairs, comma-separated".into()))
     }
 
     fn kind(&self, at: usize) -> Result<Kind, CommandError> {
@@ -417,6 +496,48 @@ pub fn parse(name: &str, args: &[&str]) -> Result<LibCommand, CommandError> {
                 machine: line.machine_hash(2)?,
             })
         }
+        "lib_machine_list" => {
+            line.expect(2)?;
+            Ok(LibCommand::MachineList {
+                kind: line.any_kind(0)?,
+                folder: line.folder(1)?,
+            })
+        }
+        "lib_machine_fetch" => {
+            line.expect(3)?;
+            Ok(LibCommand::MachineFetch {
+                kind: line.any_kind(0)?,
+                folder: line.folder(1)?,
+                names: line.hex_names(2)?,
+            })
+        }
+        "lib_machine_counts" => {
+            line.expect(0)?;
+            Ok(LibCommand::MachineCounts)
+        }
+        "lib_fetch_into" => {
+            line.expect(2)?;
+            let kind = line.any_kind(0)?;
+            let folder = match args[1] {
+                "" => None,
+                _ => Some(line.library_folder(kind, 1)?),
+            };
+            Ok(LibCommand::FetchInto { kind, folder })
+        }
+        "lib_sort_into" => {
+            line.expect(2)?;
+            Ok(LibCommand::SortInto {
+                ids: line.ids(0)?,
+                folder: line.folder(1)?,
+            })
+        }
+        "lib_store_on_machine" => {
+            line.expect(2)?;
+            Ok(LibCommand::StoreOnMachine {
+                id: line.id(0, false)?,
+                folder: args[1].to_string(),
+            })
+        }
         other => Err(CommandError::Unknown(other.to_string())),
     }
 }
@@ -448,6 +569,75 @@ mod tests {
         assert_eq!(
             run("lib_apply\twrite\tskip\tupdate"),
             Ok(LibCommand::Apply(Policy::default()))
+        );
+        assert_eq!(
+            run("lib_machine_list\tsounds\tUser 4"),
+            Ok(LibCommand::MachineList {
+                kind: Kind::Sounds,
+                folder: "User 4".into()
+            })
+        );
+        assert_eq!(
+            run("lib_machine_fetch\tsounds\tUser 4\t545054455354204120,41"),
+            Ok(LibCommand::MachineFetch {
+                kind: Kind::Sounds,
+                folder: "User 4".into(),
+                names: vec![b"TPTEST A ".to_vec(), b"A".to_vec()]
+            })
+        );
+        assert_eq!(
+            run("lib_machine_list\tprojects\tProjects 2"),
+            Ok(LibCommand::MachineList {
+                kind: Kind::Projects,
+                folder: "Projects 2".into()
+            })
+        );
+        assert!(run("lib_machine_list\tsounds\t../x").is_err(), "a path");
+        assert!(
+            run("lib_machine_list\tpads\tKicks").is_err(),
+            "no such kind"
+        );
+        assert!(
+            run("lib_machine_fetch\tsounds\tKicks\t5G").is_err(),
+            "not hex"
+        );
+        assert!(
+            run("lib_machine_fetch\tsounds\tKicks\t").is_err(),
+            "no name"
+        );
+        assert_eq!(
+            run("lib_fetch_into\tbeats\tBeats 3"),
+            Ok(LibCommand::FetchInto {
+                kind: Kind::Beats,
+                folder: Some("Beats 3".into())
+            })
+        );
+        assert_eq!(
+            run("lib_fetch_into\tsounds\t"),
+            Ok(LibCommand::FetchInto {
+                kind: Kind::Sounds,
+                folder: None
+            })
+        );
+        assert_eq!(run("lib_machine_counts"), Ok(LibCommand::MachineCounts));
+        assert!(run("lib_machine_counts\tsounds").is_err(), "no argument");
+        assert!(
+            run("lib_fetch_into\tbeats\tKicks").is_err(),
+            "a Sound folder is not a beat folder"
+        );
+        assert_eq!(
+            run("lib_sort_into\ts1,s2\tUnsorted"),
+            Ok(LibCommand::SortInto {
+                ids: vec!["s1".into(), "s2".into()],
+                folder: "Unsorted".into()
+            })
+        );
+        assert_eq!(
+            run("lib_store_on_machine\ts3\tUser 1"),
+            Ok(LibCommand::StoreOnMachine {
+                id: "s3".into(),
+                folder: "User 1".into()
+            })
         );
         assert_eq!(
             run("lib_send_check\tsounds\t"),

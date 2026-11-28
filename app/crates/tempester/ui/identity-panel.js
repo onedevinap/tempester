@@ -22,6 +22,10 @@
       "The version is the one the machine reports; each feature is resolved from it.",
     unknownNote:
       "The machine reports a version this app does not know: its features cannot be resolved.",
+    baseNote: (base) =>
+      "The machine reports a version of the 2.x line this app does not list: each feature is resolved from its base, Tempester " +
+      base +
+      ".",
     dsiNote:
       "The version word is the Voice OS version, as the original DSI OS announces it. The features below need a Tempester OS.",
     none: "-",
@@ -38,7 +42,11 @@
     reported: (running) =>
       running.label +
       " (reported by the machine" +
-      (running.known ? ")" : ", not in this app's table)"),
+      (running.known
+        ? ")"
+        : running.base
+          ? ", built on " + running.base + ")"
+          : ", not in this app's table)"),
     unknownPort: "unknown",
     fakeSuffix: " (fake machine)",
     rows: {
@@ -69,12 +77,16 @@
     return left.reduce((diff, n, k) => diff || n - right[k], 0);
   };
 
+  /* Whether Rust resolved the features from the reported version: a release of its table (`known`), or a 2.x number
+     it does not list, resolved from the line's base (`base`, Tempester 1.6.9.0: refs/adr/003-os-2-line.md). */
+  const resolved = (running) => !!(running && (running.known || running.base));
+
   /* The text and tone of a feature row. `m`: the identity answer or null; `running`: the OS the machine reports
      or null; `feature`: Rust's {label, on, since}. A reported release the app knows decides alone; otherwise the
      identity word gives only a "from" guess. */
   function featureValue(feature, m, running) {
     if (m && !m.tempester) return [S.featuresNo, "off"];
-    if (running && running.known) {
+    if (resolved(running)) {
       if (!feature.on) return [S.featuresNotHere, "off"];
       /* Rust's `note` replaces "Available" when the feature is on in the OS but not in force on this machine
          (the Release cap lifted, or the Voice lift inactive): the decision is `release_max`'s. */
@@ -147,7 +159,7 @@
   function voiceRows(view) {
     const voices = view.voiceVersions;
     const feature = view.features.voice_versions;
-    const expected = !!(view.running && view.running.known && feature && feature.on);
+    const expected = !!(resolved(view.running) && feature && feature.on);
     if (voices || !expected) {
       clearTimeout(voiceTimer);
       voiceTimer = null;
@@ -182,7 +194,12 @@
 
   function noteText(m, running, status) {
     if (m && !m.tempester) return S.dsiNote;
-    if (running) return running.known ? S.reportedNote : S.unknownNote;
+    if (running)
+      return running.known
+        ? S.reportedNote
+        : running.base
+          ? S.baseNote(running.base)
+          : S.unknownNote;
     if (m) return S.wordNote;
     return status === "none" ? identity.hint : S.notChecked;
   }
@@ -205,7 +222,7 @@
     set(
       cells.version,
       running ? S.reported(running) : S.none,
-      running ? (running.known ? "good" : "warn") : "off",
+      running ? (resolved(running) ? "good" : "warn") : "off",
     );
     set(cells.port, unchecked ? S.none : port, unchecked ? "off" : "");
     set(cells.time, unchecked ? S.none : clock(checked), unchecked ? "off" : "");

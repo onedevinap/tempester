@@ -29,19 +29,14 @@ pub fn name_refusal(name: &str) -> Option<String> {
         return Some("the name is empty".into());
     }
     if name != name.trim() {
-        return Some(
-            "the name starts or ends with a space (the machine pads names with spaces itself)"
-                .into(),
-        );
+        return Some("no space at the start or the end".into());
     }
     if let Some(bad) = name.chars().find(|c| !(' '..='~').contains(c)) {
-        return Some(format!(
-            "\"{bad}\" is not allowed: only the printable ASCII characters (space to ~) fit in a machine name"
-        ));
+        return Some(format!("\"{bad}\" is not allowed on the Tempest"));
     }
     let length = name.chars().count();
     (length > NAME_LEN)
-        .then(|| format!("the name has {length} characters, the machine keeps {NAME_LEN}"))
+        .then(|| format!("the name has {length} characters, the Tempest keeps {NAME_LEN}"))
 }
 
 fn project_name_refusal(name: &str) -> Option<String> {
@@ -53,10 +48,8 @@ fn project_name_refusal(name: &str) -> Option<String> {
             "the name is longer than {MAX_PROJECT_NAME} characters"
         ));
     }
-    (sanitize_stem(name).as_deref() != Some(name)).then(|| {
-        "the name has characters a file name cannot hold (/ \\ : * ? \" < > |), starts with a dot or with a space"
-            .to_string()
-    })
+    (sanitize_stem(name).as_deref() != Some(name))
+        .then(|| "no / \\ : * ? \" < > | in the name, and no dot or space at the start".to_string())
 }
 
 /// The data of `item` with the internal name `name`, as the file to write.
@@ -232,12 +225,12 @@ fn rename_line(item: &Item, name: &str, new_path: &str) -> String {
     let kind = kind_name(item.kind);
     if item.kind == Kind::Projects {
         format!(
-            "Renamed project \"{}\" to \"{name}\": its file is now {kind}/{new_path} (was {kind}/{}). A project holds no name of its own, so its data is unchanged. To undo: rename it back.",
+            "Renamed project \"{}\" to \"{name}\" ({kind}/{new_path}, was {kind}/{}). To undo: rename it back.",
             item.name, item.path
         )
     } else {
         format!(
-            "Renamed {} \"{}\" to \"{name}\": the name inside the data (20 characters, padded with spaces) and the file changed together, {kind}/{} -> {kind}/{new_path}. The previous version is kept in its history. To undo: rename it back, or restore the previous version from its History.",
+            "Renamed {} \"{}\" to \"{name}\" ({kind}/{} -> {kind}/{new_path}). To undo: rename it back, or restore it from History.",
             kind.trim_end_matches('s'),
             item.name,
             item.path

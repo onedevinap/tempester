@@ -5,46 +5,39 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { ALL } = require("./library-files.js");
 
 const [uiDir, scratch] = process.argv.slice(2);
-const FILES = [
-  "bridge.js",
-  "icons.js",
-  "kit.js",
-  "project-ui.js",
-  "lib-model.js",
-  "lib-dialogs.js",
-  "lib-flow.js",
-  "lib-browser.js",
-  "page-library.js",
-  "library.css",
-  "compact.css",
-];
+const FILES = ALL;
 const DIALOGS = "lib-dialogs.js";
 const FLOW = "lib-flow.js";
-const BROWSER = "lib-browser.js";
 const PROJECT = "project-ui.js";
 
 const variants = {
-  "the project row does not start the check": [
-    BROWSER,
+  "the project send does not start the check": [
+    "lib-actions.js",
     'if (item.kind === "projects") flow.projectCheck(item.id, null);',
     "void flow;",
   ],
   "a version of an auto backup is checked without its number": [
-    BROWSER,
-    "() => flow.projectCheck(item.id, v.index)",
-    "() => flow.projectCheck(item.id, null)",
+    "lib-details.js",
+    "flow.projectCheck(item.id, v.index)",
+    "flow.projectCheck(item.id, null)",
   ],
-  "the project row send stays disabled": [
-    BROWSER,
-    "sendButton.disabled = noSend;",
-    "sendButton.disabled = true;",
+  "a project has no send action": [
+    "lib-details.js",
+    '"Send to Live...",\n        () => act.sendToMachine(item),',
+    'item.kind === "projects" ? "Send" : "Send to Live...",\n        () => act.sendToMachine(item),',
   ],
-  "a project can be opened in a card": [
-    BROWSER,
-    "openButton.disabled = noOpen;",
-    "openButton.disabled = item.slot;",
+  "a project can be opened in Live": [
+    "lib-details.js",
+    'open.disabled = item.kind === "projects";',
+    "open.disabled = false;",
+  ],
+  "Store → to Live sends a project as a sound": [
+    "lib-panes.js",
+    'if (plan.mode === "live") computer.actions.sendToMachine(plan.items[0]);',
+    'if (plan.mode === "live") window.Tempester.libflow.sendCheck("sounds", plan.items[0].id);',
   ],
   "the confirmed send is not sent": [FLOW, '"lib_project_send"', '"x"'],
   "the version is dropped from the send": [
@@ -106,13 +99,13 @@ const variants = {
   ],
   "the progress does not name the beat": [
     PROJECT,
-    '"Sending the project: beat " + m.message + " of " + m.beats + "."',
-    '"Sending the project."',
+    '"Sending: beat " + m.message + " of " + m.beats + "."',
+    '"Sending."',
   ],
   "the page says again that the send waits for the fix": [
     PROJECT,
-    'in a folder named after the project.",',
-    'in a folder named after the project. Sending a project back is not available yet.",',
+    'in a folder named after it.",',
+    'in a folder named after it. Sending a project back is not available yet.",',
   ],
   "the fake defect switch sends nothing": [
     PROJECT,

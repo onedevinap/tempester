@@ -37,11 +37,11 @@ fn plan_event(kit: &Kit, machine: &BeatData, facts: &Facts, index: &Index, chang
     let (status, backup) = match known_as(index, &facts.hash) {
         Some(place) => (
             "known",
-            format!("The machine's beat \"{}\" is already in your library as {place}: nothing is lost.", machine.summary.name),
+            format!("The beat \"{}\" on Live is already on the computer as {place}: nothing is lost.", machine.summary.name),
         ),
         None => (
             "unknown",
-            format!("The machine's beat \"{}\" is NOT in your library: it is first saved as \"auto backup <date>\" (Library > Auto backups), then the kit is sent.", machine.summary.name),
+            format!("The beat \"{}\" on Live is NOT on the computer: it is backed up first (Auto backups).", machine.summary.name),
         ),
     };
     let pads: Vec<String> = kit
@@ -56,7 +56,7 @@ fn plan_event(kit: &Kit, machine: &BeatData, facts: &Facts, index: &Index, chang
             pads.join(", ")
         ),
         format!(
-            "Only those sounds change: the beat's {} events, tempo, swing, effects and the other sounds are kept byte for byte.",
+            "The rest of the beat ({} events, tempo, effects, other pads) stays byte for byte.",
             machine.summary.events
         ),
         backup,
@@ -64,7 +64,7 @@ fn plan_event(kit: &Kit, machine: &BeatData, facts: &Facts, index: &Index, chang
     if changed {
         lines.insert(
             0,
-            "The machine's beat changed since you looked: check again.".to_string(),
+            "The Tempest's beat changed since you looked: check again.".to_string(),
         );
     }
     Event::new("lib_kit_plan")
@@ -136,7 +136,7 @@ impl Machine {
         if known_as(&index, &facts.hash).is_none() {
             let kept = library.auto_backup(&facts)?;
             lines.push(format!(
-                "The machine's beat \"{}\" was not in the library: it was saved as an auto backup first ({kept}; see Library > Auto backups, it can be opened and sent back).",
+                "The previous beat \"{}\" is backed up first ({kept}, in Auto backups).",
                 machine.summary.name
             ));
         }
@@ -145,12 +145,13 @@ impl Machine {
         lines.insert(
             0,
             format!(
-                "Sent the kit of {} sound(s) to the machine as its current beat \"{}\". To undo: open the auto backup or the beat you replaced and send it.",
+                "Kit sent: {} sound(s) in the beat \"{}\" on Live.",
                 kit.replaced.len(),
                 machine.summary.name
             ),
         );
-        self.emit(done_event("Kit to the machine", &lines));
+        lines.push("To undo: send the previous beat back.".to_string());
+        self.emit(done_event("Kit", &lines));
         self.publish_library(Kind::Beats)
     }
 }

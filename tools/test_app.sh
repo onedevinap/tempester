@@ -63,9 +63,13 @@ unset TEMPESTER_UI_ONLY TEMPESTER_LONG
 # CI, by hand) or with VERIFY_CACHE=off, every test runs.
 APP_CACHE=0
 if { [ "${VERIFY_CACHE:-off}" = on ] || [ "${VERIFY_CACHE:-off}" = cold ]; } && [ -f "$P/tools/verify_cache_app.py" ]; then
+  # A git worktree (an agent's copy) shares the main checkout's registry instead of starting an empty one: a result is
+  # reused only when every input is byte-identical, entries and blobs are written atomically and named by content.
+  VERIFY_CACHE_HOME=$(git -C "$P" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+    && VERIFY_CACHE_HOME=$(dirname "$VERIFY_CACHE_HOME") || VERIFY_CACHE_HOME=$P
   VERIFY_CACHE_REAL=$($PY -I -c 'import os, shutil; print(os.path.realpath(shutil.which("python3")))')
   export VERIFY_CACHE_REAL VERIFY_CACHE_T="$T" VERIFY_CACHE_P="$P" VERIFY_CACHE_H="$HOME" VERIFY_CACHE_SHELL_PID=$$ \
-    VERIFY_CACHE_DIR="${VERIFY_CACHE_DIR:-$P/work/verify-cache}" VERIFY_CACHE_RUN_ID="app-$(date +%Y%m%d-%H%M%S)-$$"
+    VERIFY_CACHE_DIR="${VERIFY_CACHE_DIR:-$VERIFY_CACHE_HOME/work/verify-cache}" VERIFY_CACHE_RUN_ID="app-$(date +%Y%m%d-%H%M%S)-$$"
   export VERIFY_CACHE_RUN="$VERIFY_CACHE_DIR/runs/$VERIFY_CACHE_RUN_ID"
   RUNNER=$($PY -I "$P/tools/verify_cache_app.py" begin "$P/app") || { echo "  ✘ verify_cache_app.py begin"; exit 1; }
   # cargo hands each test binary to the registry (CARGO_TARGET_<host>_RUNNER): none when it cannot trace them.
@@ -135,10 +139,10 @@ if type -P node > /dev/null; then
   node "$P/app/crates/tempester/ui-tests/counter-proof.js" "$UI" "$T" > "$T/counter.log" \
     || { cat "$T/counter.log"; exit 1; }
   ok "broken remote panel scripts refused ($(cat "$T/counter.log"))"
-  # The Library manager on a fake DOM: the logic (search, filters, sort, selection, name rules), the page with 320
-  # sounds (search as you type, filters, keyboard, multi-select and its commands), the review of a batch, the look at
-  # the machine before a send, the card commands and the fixed geometry; then the same checks on copies with one
-  # behaviour broken, which must fail.
+  # The Library manager on a fake DOM: the logic (search, filters, sort, selection, name rules), the Computer pane with
+  # 320 sounds in the machine's folders (counts, search as you type, filters, keyboard, check boxes and the batch
+  # commands, the marks), the review of a batch, the look at the machine before a send, the journal, Live's commands
+  # and the fixed geometry; then the same checks on copies with one behaviour broken, which must fail.
   node "$P/app/crates/tempester/ui-tests/library-browser.test.js" "$UI" > "$T/library.log" \
     || { cat "$T/library.log"; exit 1; }
   ok "library manager ($(cat "$T/library.log"))"
@@ -162,6 +166,20 @@ if type -P node > /dev/null; then
   node "$P/app/crates/tempester/ui-tests/lib-kit-counter-proof.js" "$UI" "$T" > "$T/libkit-counter.log" \
     || { cat "$T/libkit-counter.log"; exit 1; }
   ok "kit builder with one behaviour broken refused ($(cat "$T/libkit-counter.log"))"
+  # What the page knows of the machine (issue #10): the folder asked for by kind and name, the listings kept, the names
+  # fetched, the current sound and beat; and a copy that offers the names the machine cannot be asked for, which must fail.
+  node "$P/app/crates/tempester/ui-tests/lib-machine.test.js" "$UI" > "$T/libmachine.log" \
+    || { cat "$T/libmachine.log"; exit 1; }
+  ok "machine folders ($(cat "$T/libmachine.log"))"
+  # The two panes of the Library (Computer and Tempest) and the column between them: the folders, the marks on both
+  # sides, Store (→) and Fetch (←) as arrows, the two « same folder » buttons, a kind change; then 26 broken copies
+  # that must fail.
+  node "$P/app/crates/tempester/ui-tests/lib-panes.test.js" "$UI" > "$T/libpanes.log" \
+    || { cat "$T/libpanes.log"; exit 1; }
+  ok "library two panes ($(cat "$T/libpanes.log"))"
+  node "$P/app/crates/tempester/ui-tests/lib-panes-counter-proof.js" "$UI" "$T" > "$T/libpanes-counter.log" \
+    || { cat "$T/libpanes-counter.log"; exit 1; }
+  ok "library two panes with one behaviour broken refused ($(cat "$T/libpanes-counter.log"))"
   node "$P/app/crates/tempester/ui-tests/conn-bar.test.js" "$UI" > "$T/connbar.log" \
     || { cat "$T/connbar.log"; exit 1; }
   ok "top-bar connection controls ($(cat "$T/connbar.log"))"
@@ -361,8 +379,8 @@ if [ -n "${1:-}" ]; then
     SKIP+=(--skip real_capture --skip real_project_capture)
   fi
   # The exports of 1.6.1.0 and 1.6.1.2 simulated by the firmware simulations (tests/fixed_export.rs): built from the
-  # DSI image by tools/verify.sh --long where the simulators are present, which sets both variables; otherwise their
-  # tests are skipped.
+  # DSI image by tools/verify.sh --archive (the frozen line's proofs) where the simulators are present, which sets both
+  # variables; otherwise their tests are skipped.
   if [ -f "${TEMPESTER_FIXED_EXPORT:-}" ] && [ -f "${TEMPESTER_STOCK_EXPORT:-}" ]; then
     export TEMPESTER_FIXED_EXPORT TEMPESTER_STOCK_EXPORT
   else

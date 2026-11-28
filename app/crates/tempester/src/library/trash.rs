@@ -50,7 +50,7 @@ impl Library {
                 None => None,
             };
             lines.push(format!(
-                "Moved \"{}\" ({}/{}) to the trash. Nothing is deleted for good: restore it from the trash, or empty the trash to delete.",
+                "Moved \"{}\" ({}/{}) to the trash. To undo: restore it from there.",
                 item.name,
                 kind_name(item.kind),
                 item.path
@@ -102,7 +102,7 @@ impl Library {
         let note = if path == item.path {
             String::new()
         } else {
-            format!(" (its old name was taken, so it is now {path})")
+            " (its old name was taken)".to_string()
         };
         Ok(vec![format!(
             "Restored \"{}\" from the trash to {}/{path}{note}, with its history (trashed {}).",
@@ -118,7 +118,7 @@ impl Library {
         let entries = self.trash_list()?;
         if entries.len() != expected {
             return Err(AppError::Invalid(format!(
-                "the trash holds {} item(s), not the {expected} you confirmed: look again before emptying",
+                "the trash now holds {} item(s), not {expected}: look again before emptying",
                 entries.len()
             )));
         }
@@ -133,7 +133,7 @@ impl Library {
             }
         }
         Ok(vec![format!(
-            "Emptied the trash: {} item(s) and their history deleted for good. This cannot be undone.",
+            "Trash emptied: {} item(s) deleted for good.",
             entries.len()
         )])
     }

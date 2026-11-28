@@ -43,6 +43,7 @@ fn candidate(kind: Kind, stem: &str, bytes: &[u8], date: i64) -> Candidate {
         fetched: true,
         capture: None,
         label: stem.into(),
+        machine_folder: None,
         facts,
     }
 }
@@ -302,7 +303,7 @@ fn test_apply_when_the_same_sound_is_saved_twice_returns_one_file_and_says_it_is
     assert_eq!(names(&storage, Folder::Sounds), ["Kick.syx"]);
     assert_eq!((outcome.written, outcome.skipped), (0, 1));
     assert!(
-        outcome.lines[0].contains("already in the library as \"Kick\""),
+        outcome.lines[0].contains("already on the computer as \"Kick\""),
         "{:?}",
         outcome.lines
     );

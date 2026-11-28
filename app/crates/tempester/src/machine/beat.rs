@@ -13,6 +13,7 @@ use super::{BeatData, Machine};
 use crate::command::{Command, Kind};
 use crate::error::AppError;
 use crate::event::Event;
+use crate::library::inspect::inspect;
 use crate::library::{name_refusal, named_data, now_secs};
 
 /// A beat is a few KB to a few tens of KB; on a DIN cable that takes seconds.
@@ -66,16 +67,21 @@ impl Machine {
 
     fn fetch_beat(&mut self) -> Result<(), AppError> {
         let data = self.query_beat()?;
-        self.emit(beat_event("beat", &data));
+        // The hash the library knows it by, so that the page can tell whether the machine's beat is in it.
+        let hash = inspect(Kind::Beats, &data.message, "machine")
+            .map(|facts| facts.hash)
+            .ok();
+        self.emit(beat_event("beat", &data).with("hash", hash));
         self.fetched_beat = Some(data);
         self.fetched_beat_at = now_secs();
         Ok(())
     }
 
     fn save_beat(&mut self, name: &str) -> Result<(), AppError> {
-        let data = self.fetched_beat.as_ref().ok_or(AppError::Precondition(
-            "fetch the beat from the machine first",
-        ))?;
+        let data = self
+            .fetched_beat
+            .as_ref()
+            .ok_or(AppError::Precondition("ask the Tempest for its beat first"))?;
         let name = name.trim();
         if let Some(why) = name_refusal(name) {
             return Err(AppError::Invalid(why));

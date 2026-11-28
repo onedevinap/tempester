@@ -76,6 +76,10 @@ pub struct Item {
     /// Beats held by a project.
     pub beats: Option<usize>,
     pub facets: Facets,
+    /// The machine folder the user filed it in (`Kicks`, `Beats 3`, `Unsorted`...): an index-only field, no file
+    /// moves. `None` when nobody chose one, and for an index written before the field existed; the folder shown is
+    /// then derived (`machine_folder::machine_folder_of`).
+    pub machine_folder: Option<String>,
     /// The pseudo-item that only holds the auto backups of the machine's current sound or beat.
     pub slot: bool,
 }
@@ -197,6 +201,7 @@ fn item_json(item: &Item) -> Json {
         ("sound_type", item.facets.sound_type.clone().into()),
         ("osc", strings(&item.facets.osc)),
         ("quantize", item.facets.quantize.clone().into()),
+        ("machine_folder", item.machine_folder.clone().into()),
         ("slot", item.slot.into()),
     ])
 }
@@ -290,6 +295,7 @@ fn item_from(value: &Value) -> Result<Item, String> {
             osc: string_list(value, "osc")?,
             quantize: optional_text(value, "quantize"),
         },
+        machine_folder: optional_text(value, "machine_folder"),
         slot: flag(value, "slot")?,
     })
 }
@@ -326,6 +332,7 @@ pub fn sample_item(id: &str, kind: Kind, path: &str, hash: &str) -> Item {
         capture: None,
         beats: None,
         facets: Facets::default(),
+        machine_folder: None,
         slot: false,
     }
 }
@@ -350,6 +357,7 @@ mod tests {
             osc: vec!["Shape 1".into()],
             quantize: None,
         };
+        item.machine_folder = Some("User 2".into());
         let mut project = sample_item("p1", Kind::Projects, "P.syx", "ef");
         project.capture = Some("P (as received).syx".into());
         project.beats = Some(14);
@@ -366,6 +374,23 @@ mod tests {
         let back = Index::parse(&index.render());
 
         assert_eq!(back, Ok(index));
+    }
+
+    #[test]
+    fn test_parse_when_an_index_predates_machine_folders_returns_its_items_unfiled() {
+        // An index written by 0.1.9 and earlier: no "machine_folder" key at all.
+        let old = Index {
+            items: vec![sample_item("s1", Kind::Sounds, "Kick.syx", "ab")],
+            trash: vec![],
+        }
+        .render()
+        .replace(",\"machine_folder\":null", "");
+        assert!(!old.contains("machine_folder"), "{old}");
+
+        let back = Index::parse(&old).expect("an old index stays readable");
+
+        assert_eq!(back.items.len(), 1);
+        assert_eq!(back.items[0].machine_folder, None);
     }
 
     #[test]

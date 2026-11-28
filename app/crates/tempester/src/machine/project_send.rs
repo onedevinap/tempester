@@ -105,9 +105,9 @@ pub(super) struct SentProject {
 }
 
 /// The project a send is about.
-struct Subject {
-    name: String,
-    project: Project,
+pub(super) struct Subject {
+    pub(super) name: String,
+    pub(super) project: Project,
     hash: String,
     source: String,
 }
@@ -137,14 +137,18 @@ impl Machine {
     }
 
     /// The project of a library item (its file, or one of its older versions: an auto backup's).
-    fn project_subject(&self, id: &str, version: Option<usize>) -> Result<Subject, AppError> {
+    pub(super) fn project_subject(
+        &self,
+        id: &str,
+        version: Option<usize>,
+    ) -> Result<Subject, AppError> {
         let library = self.library();
         let (item, bytes, source) = match version {
             None => {
                 let item = library.item(id)?;
                 if item.kind != Kind::Projects || item.slot {
                     return Err(AppError::Invalid(
-                        "this item is not a project file: open one of the versions of an auto backup instead"
+                        "this item is not a project file: send one of the versions of an auto backup instead"
                             .into(),
                     ));
                 }
@@ -181,6 +185,24 @@ impl Machine {
             hash: facts.hash,
             source,
         })
+    }
+
+    /// Tells the page which project the machine plays (`project_asked`: its beats' names), without saving it.
+    pub(super) fn ask_project(&mut self) -> Result<(), AppError> {
+        let project = self.query_project()?.ok_or(AppError::Precondition(
+            "the Tempest did not answer: to ask for its project, update its OS (Tempester 1.6.1.0)",
+        ))?;
+        let names: Vec<String> = project
+            .beats
+            .iter()
+            .map(|beat| beat.dump.summary.name.trim().to_string())
+            .collect();
+        self.emit(
+            Event::new("project_asked")
+                .with("beats", names.len())
+                .with("names", names),
+        );
+        Ok(())
     }
 
     /// The machine's own project (request `42`), or `None` when it stays silent (an OS without the request). The
@@ -279,16 +301,16 @@ impl Machine {
         );
         if guard == Guard::AtRisk && mode == ProjectMode::Normal {
             return Err(AppError::Precondition(
-                "the machine's OS may misread Play Lists: choose Send anyway or Send without Play Lists",
+                "the Tempest's OS may misread Play Lists: choose Send anyway or Send without Play Lists",
             ));
         }
         let mut lines = Vec::new();
         if token == "none" {
-            lines.push("No answer from the machine: nothing was backed up, as you confirmed. The machine's current project is replaced.".to_string());
+            lines.push("No backup: the Tempest did not answer, as you accepted. Its previous project is replaced.".to_string());
         } else {
             let Some(machine) = self.query_project()? else {
                 return Err(AppError::Invalid(
-                    "the machine no longer answers: nothing was sent".into(),
+                    "the Tempest no longer answers: nothing was sent".into(),
                 ));
             };
             let facts = Self::machine_project_facts(&machine)?;
@@ -312,7 +334,7 @@ impl Machine {
             if known_as(&index, &facts.hash).is_none() {
                 let kept = self.library().auto_backup(&facts)?;
                 lines.push(format!(
-                    "The machine's project was not in the library: it was saved as an auto backup first ({kept}; see Library > Projects > Auto backups, it can be sent back)."
+                    "The previous project is backed up first ({kept}, in Projects > Auto backups)."
                 ));
                 self.publish_library(Kind::Projects)?;
             }
@@ -435,12 +457,12 @@ impl Machine {
             Some(m) => match known_as(index, &m.hash) {
                 Some(place) => (
                     "known",
-                    format!("The machine's current project is already in your library as {place}: nothing is lost."),
+                    format!("The project on Live is already on the computer as {place}: nothing is lost."),
                     m.hash.clone(),
                 ),
                 None => (
                     "unknown",
-                    "The machine's current project is NOT in your library. It is first saved as \"auto backup <date>\" (Library > Projects > Auto backups), then the project is sent.".to_string(),
+                    "The project on Live is NOT on the computer: it is backed up first (Projects > Auto backups).".to_string(),
                     m.hash.clone(),
                 ),
             },
@@ -454,7 +476,7 @@ impl Machine {
         if changed {
             lines.insert(
                 0,
-                "The machine's project changed since you looked: check again.".to_string(),
+                "The Tempest's project changed since you looked: check again.".to_string(),
             );
         }
         Event::new("lib_project_plan")
@@ -493,36 +515,35 @@ impl Machine {
     }
 }
 
-const NO_ANSWER_TEXT: &str =
-    "The machine did not answer the request for its project: nothing could be compared.";
-const NO_BACKUP_TEXT: &str = "The machine did not answer, so its current project cannot be backed up (an original OS does not answer requests). Sending replaces it, and it is lost unless you saved it. Send only if you are sure.";
+const NO_ANSWER_TEXT: &str = "The Tempest did not answer: nothing could be compared.";
+const NO_BACKUP_TEXT: &str = "The Tempest did not answer: its current project cannot be backed up and would be lost. Send only if it is saved, or update its OS (Tempester 1.6.1.0).";
 
 fn identical_text(name: &str) -> String {
-    format!("The machine already holds exactly this project (\"{name}\"): nothing to send, nothing replaced.")
+    format!("The Tempest already plays this project (\"{name}\"): nothing to send.")
 }
 
 /// What a send replaces, and which beats it leaves alone. `fine_quantize`: whether the machine's OS keeps the fine
 /// Quantize values (`None`: the OS is not known).
 fn replaced_lines(project: &Project, fine_quantize: Option<bool>) -> Vec<String> {
     let mut lines = vec![
-        "Sending replaces the machine's whole project in RAM: its beats, their sounds and its 4 Play Lists. It is not saved to the machine's flash until you save it there.".to_string(),
+        "Replaces the whole project on Live: its beats, sounds and 4 Play Lists. Save it on the Tempest to keep it after power-off.".to_string(),
     ];
     let absent = project.absent_beats();
     if !absent.is_empty() {
         lines.push(format!(
-            "The file holds {} of {BEATS} beats: beat(s) {} are not sent and keep their current content on the machine.",
+            "The file holds {} of {BEATS} beats: beat(s) {} keep their current content on the Tempest.",
             project.beats.len(),
             numbers(&absent)
         ));
     }
     if let Some(quantize) = project.header.quantize.filter(|q| q.needs_tempester()) {
         let verdict = match fine_quantize {
-            Some(true) => "this machine's OS keeps it",
-            Some(false) => "this machine's OS does not keep it: it loads the project with Quantize Off",
-            None => "the machine keeps it only with that OS or a later one (any other loads the project with Quantize Off)",
+            Some(true) => "the Tempest's OS keeps it",
+            Some(false) => "the Tempest's OS does not keep it (Quantize Off instead)",
+            None => "an older OS loads it as Quantize Off",
         };
         lines.push(format!(
-            "The project records in Quantize {quantize}, a Tempester 1.6.5.0 or later value: {verdict}."
+            "Quantize {quantize} needs Tempester 1.6.5.0 or later: {verdict}."
         ));
     }
     lines
@@ -539,12 +560,12 @@ fn warning_lines(
     }
     let reported = announced.filter(|v| versions::find_version(v).is_some());
     let installed = match (reported, installed) {
-        (Some(version), _) => format!("The machine reports Tempester {version}, which does not include the Play List fix (n°28, Tempester 1.6.2.0 or later)."),
-        (None, Some(i)) => format!("The OS the app last installed is \"{}\", which does not include the Play List fix (n°28, Tempester 1.6.2.0 or later).", i.label),
-        (None, None) => "The app does not know the OS of the machine: it reports no version it knows, and the OS update page has no record (it records the OS after a send).".to_string(),
+        (Some(version), _) => format!("The Tempest reports Tempester {version}, without the Play List fix (Tempester 1.6.2.0)."),
+        (None, Some(i)) => format!("The OS the app last installed is \"{}\", without the Play List fix (Tempester 1.6.2.0).", i.label),
+        (None, None) => "The app does not know the Tempest's OS: update it from the OS page (Tempester 1.6.2.0 or later).".to_string(),
     };
     vec![
-        "The machine's OS may misread Play Lists: lists after a used one can come back wrong; beats and sounds are not affected.".to_string(),
+        "The Tempest's OS may misread Play Lists: lists after a used one can come back wrong; beats and sounds are not affected.".to_string(),
         installed,
         format!("This project uses Play List(s) {}.", used_lists(project)),
     ]
@@ -554,18 +575,18 @@ fn warning_lines(
 /// and nothing shifts (`bug-project-receive.md` 1, simulated); it also writes them, so the machine's lists go.
 fn without_lists_lines() -> Vec<String> {
     vec![
-        "Send without Play Lists: the project goes with its 4 Play Lists empty. The receiver reads empty lists correctly, so nothing can shift, but it also writes them: the machine's own 4 Play Lists become empty (the machine then fills an empty Play List 1 with the selected beat as step 1).".to_string(),
+        "Send without Play Lists: safe, but the Tempest's 4 Play Lists become empty (Play List 1 then holds the selected beat).".to_string(),
     ]
 }
 
 fn verify_lines(beats: usize, differences: usize) -> Vec<String> {
     if differences == 0 {
         vec![format!(
-            "The machine holds exactly what was sent: the parameters, the Play Lists and {beats} beat(s) with their sounds and events are identical."
+            "The Tempest has exactly what was sent: settings, Play Lists and {beats} beat(s) are identical."
         )]
     } else {
         vec![format!(
-            "The machine does NOT hold exactly what was sent: {differences} difference(s)."
+            "The Tempest does NOT have exactly what was sent: {differences} difference(s)."
         )]
     }
 }
@@ -616,7 +637,7 @@ impl SendJob {
         };
         // Free the port before announcing the end: the page may ask for the project back at once.
         drop(self.active);
-        emit(done_event("Send project to the machine", &lines));
+        emit(done_event("Send project", &lines));
         let mut end = Event::new("project_send")
             .with("state", state)
             .with("beats", beats)
@@ -682,7 +703,7 @@ impl SendJob {
     fn message_name(&self, message: usize) -> String {
         match self.messages.get(message).filter(|_| message > 0) {
             Some(beat) => format!("beat {}", beat[4] + 1),
-            None => "the 5E header".to_string(),
+            None => "the project settings".to_string(),
         }
     }
 
@@ -690,24 +711,34 @@ impl SendJob {
         let mut lines = self.lines.clone();
         match ended {
             Ended::Done => {
-                lines.insert(0, format!(
-                    "Sent \"{}\" ({}) to the machine: the 5E header and {beats} beat(s), in order{}. The machine's project in RAM is replaced; it is not saved to the machine's flash until you save it there. To undo: send the auto backup or the project you replaced.",
-                    self.name,
-                    self.source,
-                    if self.without_lists { ", with the 4 Play Lists empty" } else { "" }
+                lines.insert(
+                    0,
+                    format!(
+                        "Sent \"{}\" to Live: {beats} beat(s){}.",
+                        self.name,
+                        if self.without_lists {
+                            ", Play Lists empty"
+                        } else {
+                            ""
+                        }
+                    ),
+                );
+                lines.push(format!(
+                    "Save it on the Tempest to keep it after power-off. To undo: send the previous project back. Sent from {}.",
+                    self.source
                 ));
                 ("done", lines)
             }
             Ended::Cancelled { message, sent } => {
                 lines.insert(0, format!(
-                    "Cancelled after {sent} bytes, during {}. The machine already took what was complete: its project is now a mix of the sent project and its previous one. The cut message may stay half received on the machine: restart it if it looks stuck.",
+                    "Cancelled during {}: the Tempest's project is now a mix of old and new. Restart it if it looks stuck ({sent} bytes sent).",
                     self.message_name(*message)
                 ));
                 ("cancelled", lines)
             }
             Ended::Failed { message, text, .. } => {
                 lines.insert(0, format!(
-                    "The send stopped during {}: {text}. The machine's project may be a mix of the sent project and its previous one.",
+                    "Send stopped during {}: {text}. The Tempest's project may be a mix of old and new.",
                     self.message_name(*message)
                 ));
                 ("failed", lines)

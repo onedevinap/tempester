@@ -161,7 +161,7 @@ fn test_kit_apply_when_the_beat_is_unknown_returns_the_backup_and_a_beat_where_o
         .into_iter()
         .find(|e| e.name == "lib_done")
         .expect("a message");
-    assert!(format!("{:?}", done.field("lines")).contains("saved as an auto backup first"));
+    assert!(format!("{:?}", done.field("lines")).contains("is backed up first"));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # Tempester user manual
 
-This manual covers the Tempester app 0.1.9, the Tempester Control plugin, and how to install Tempester OS.
+This manual covers the Tempester app 0.1.10, the Tempester Control plugin, and how to install Tempester OS.
 
 What each firmware release changes: [firmware](firmware.md). The exact MIDI messages: [MIDI protocol](midi-protocol.md).
 Screenshots show the app with example data.
@@ -161,76 +161,122 @@ machine, in its memory only: nothing is saved to its flash until you save on the
 
 ![Library](images/library.png)
 
-The Library page has three cards on top (Current sound, Current beat, Project) and the library browser below.
+The Library page has two panes built the same way: **Computer** on the left (your library) and **Tempest** on the
+right (the machine). One selector at the top, **Sounds | Beats | Projects**, chooses the kind for both. Each pane has a
+search box, a column of folders with their counts, and a list with check boxes. A last column says whether each item is
+also on the other side (**On the Tempest** on the left: yes, no, Live, not checked; **On the computer** on the right);
+its tooltip says how that was decided (by content when both sides know it, by name otherwise).
+The **journal** at the bottom shows the last thing the library did; its button opens every message.
 
-### Current sound and beat
+### Folders
 
-Fetching needs Tempester 1.5.2.0 or later.
+The computer's folders mirror the machine's: Kicks … User 4 for sounds, Beats 1 to Beats 9, Projects 1 to Projects 9,
+plus **Unsorted** for what comes from no machine folder. A sound nobody filed is shown in its Sound Type (the folder it
+was saved in on the machine), anything else in Unsorted.
 
-1. Press the fetch button. The app asks for the sound of the selected pad, or the current beat.
-2. Give it a name and press save. It goes into the library.
+Filing is only written in the library index: no file moves. **Sort into a folder** (row menu, details pane, several
+checked items) files items in another folder. **Move to a sub-folder** is different: it moves the files themselves into
+a sub-folder of the library on disk (a project's beats and sounds keep theirs).
 
-The name you give becomes the sound's or the beat's own name, the one the machine shows once you send it back
-(20 characters at most, printable ASCII), as **Rename** in the library does. The same sound saved under two names
-makes two items.
+On the Tempest side, **Live** comes first (under **Playing now**): what the machine plays now (its current sound, beat
+or project). Then come its **Folders**, kept after power-off: for beats and projects, **Factory** (the machine's own),
+the numbered folders and **Top level** (the files beside them, such as « Init Beat »). Opening a folder lists it as the
+machine holds it now (Tempester 1.7.1.0 or later). The number beside each folder is how many files it holds, asked
+when the page is shown and when you change the kind; an older OS shows none. A name with a character the Tempest
+cannot send is shown (« can't fetch ») but cannot be checked. Live stays open when you
+change the kind; each side chooses its folder freely. The two small folder buttons at the top of the middle column open
+the same folder on the other side, once: **Open this folder on the right** and **Open this folder on the left**.
 
-To send a sound or a beat, open a `.syx` file, or use the send button of a library row. The app first fetches what
-the machine holds:
+### Store and Fetch
 
-- identical: nothing to send;
-- already in the library: the send goes ahead;
-- different and unknown: it is saved first as « auto backup » in that slot's history, then sent.
+Between the panes, two large arrows: **→ Store on the Tempest** and **← Fetch to the computer**. The caption under each
+says what it will do (« 2 → Kicks », « → Live (replaces it) », « nothing checked »).
 
-With the official OS (no answer) you get a warning, and the send happens only if you confirm.
+**Store** (→) sends the items checked on the left to the folder open on the right:
 
-### Project
+- to a **folder**: after one confirmation, as a file in that folder, as Save does on the machine. What the machine
+  plays is not replaced. It needs no Tempester OS: the official OS stores such a file itself. A file already there under
+  the same name is replaced. With Tempester 1.7.1.0 or later the machine confirms each sound (« The Tempest
+  confirmed. », or « Not stored: … »); an older OS does not, so look for it in Load Sound. Stop the sequencer first. An
+  item with no name of its own is refused: rename it first.
+  - A **beat** goes to Beats 1 to Beats 9 (never Factory or Top level). Open Load Beat on the machine once before: until then the
+    machine may refuse a beat without a word (it judges its free space on a figure it refreshes only there).
+  - A **project** goes to Projects 1 to Projects 9 (never Factory or Top level), whole. It takes a minute or more at the MIDI cable rate, while the
+    machine shows « Receiving »; stop the clock and the sequencer first.
+- to **Live**, one item at a time: the machine then plays it. The app first fetches what the machine holds:
+  - identical: nothing to send;
+  - already in the library: the send goes ahead;
+  - different and unknown: it is saved first as « auto backup » (the « Machine: current … » item, listed first in
+    every folder), then sent.
 
-A project is the whole set: 16 beats, their sounds and the 4 Play Lists.
+  With the official OS (no answer) you get a warning, and the send happens only if you confirm.
 
-- **Fetch** asks the machine for the whole project (Tempester 1.6.1.0 or later).
-- **Wait** listens for the machine's own *Send Project* menu (any OS).
+**Fetch** (←) brings what is checked on the right (or Live's current item) into the folder open on the left, through the
+usual review: nothing is duplicated or overwritten silently. Fetching needs Tempester 1.5.2.0 or later (a project
+1.6.1.0, a folder of the machine 1.7.1.0). A sound or a beat keeps the name the machine gives it; one without a name is
+asked for one (20 characters at most, printable ASCII). A project from a folder takes its file's name and about 40 s
+over the MIDI cable.
 
-The app saves the project twice: as received (an exact capture) and in the standard layout (the one to send back).
-Its beats and sounds are also saved as separate files. A project with fewer than 16 beats is saved as partial, with
-the missing beats listed.
+**Store on the Tempest...** (row menu, details pane) does the same as Store for one item, with the folder chosen in a
+list.
 
-To **send a project back**, use the send button of a project row.
+### Live
 
-- The confirmation says that the machine's whole project in RAM is replaced. It is not saved to the machine's flash
-  until you save it there.
+Under the Live list, the tools of the current kind:
+
+- sound and beat: **Ask the Tempest which sound plays** (or beat) names what it plays now without saving anything (the
+  Live row then says whether the computer has it); **Open a sound file** (or beat file) and **Send the open file to
+  Live...** send a file without putting it in the library (the same look at the machine and backup first); a beat can
+  be exported as a MIDI file.
+- project: **Wait** listens for the machine's own *Send Project* menu (any OS), with progress and Cancel.
+
+The app saves a fetched project twice: as received (an exact capture) and in the standard layout (the one to send back).
+Its beats and sounds are also saved as separate files. A project with fewer than 16 beats is saved as partial, with the
+missing beats listed.
+
+To **send a project back**, check it and press Store (→) with Live open (or use **Send to Live...** in its details).
+
+- The confirmation says that the whole project on Live is replaced. Save it on the Tempest to keep it after power-off.
 - The official OS, and Tempester versions without patch n°28, misread the Play Lists of a received project
   ([firmware n°28](firmware.md#n28-project-receive)). The app knows the machine's version (the exact one it reports,
   else the one you installed from the app). It then offers « Send anyway » or « Send without Play Lists ». When it
   knows neither, it warns too.
-- Afterwards, **Fetch it back and compare** shows what the machine really holds, difference by difference.
+- Afterwards, **Check what the Tempest received** shows what the machine really holds, difference by difference.
 
-### The browser
+### The Computer pane
 
 ![Library details](images/library-details.png)
 
-- Sounds, Beats and Projects tabs, with counts.
-- Search as you type: name, tag, note, folder, source, sound type. Filters, sort, favourites and tags.
-- A details panel: metadata, tags, note, and the item's **history** (older versions, compare, restore).
-- Multi-select (click, Shift-click) to tag, favourite, move or trash several items.
+- Search as you type: name, tag, note, sub-folder, source, sound type. The folder column then counts the matches of each
+  folder. Filters, sort, favourites and tags.
+- Click a row to check it; Shift-click and Ctrl/Cmd-click check several, the arrow keys move, Ctrl/Cmd-A checks all.
+- The details pane under the list: metadata, tags, note, the item's actions, and its **history** (older versions,
+  compare, open one in Live, restore). With several items checked it offers tag, favourite, sort, move and trash for
+  all of them.
+- The row menu (⋯) holds every action of an item: open in Live, send to Live, store on the Tempest, favourite, rename,
+  tag, sort, move, duplicate, export a beat, history, trash.
 - Renaming changes the 20-character name inside the data and the file name together. The old version goes to the
   history.
 - Delete moves items to the app's trash, which can be restored. Only « empty the trash » deletes for good.
-- Saving never duplicates or overwrites silently. The same data is reported as « already in the library ». The same
+- Saving never duplicates or overwrites silently. The same data is reported as « already on the computer ». The same
   name with other data is a « modified version », shown with both dates and a choice.
+- The toolbar also has **Import files...**, the **Kit builder**, the **Trash**, and (⋯) **Refresh** and **Show the folder
+  on disk**.
 
 ### Kit builder
 
-The Kit button of the browser's toolbar. Needs a connection and Tempester 1.5.2.0 or later.
+The Kit button of the Computer pane's toolbar. Needs a connection and Tempester 1.5.2.0 or later.
 
 1. Put library sounds on the pads (16 or 32). Select a sound then click a pad, or drag it onto the pad. **Fill** puts
    the listed sounds on the pads in order.
-2. **Write to the machine's beat...** fetches the current beat and says what would be replaced. If the library does
+2. **Send to Live...** fetches the current beat and says what would be replaced. If the library does
    not hold that beat yet, it is saved first as an automatic backup.
 3. Confirm. Only the sounds of the chosen pads change; the beat's events and settings are kept.
 
 ### Export a beat as a MIDI file
 
-Use the export button of the Current beat card, of a beat's details panel, or of its row menu. The app writes a
+Use the export button of Live's beat tools (the beat the machine plays, once asked for), of a beat's details pane, or
+of its row menu. The app writes a
 Standard MIDI File into the `exports/` folder:
 
 - type 1, 96 ticks per quarter note (the machine's own resolution);
@@ -543,10 +589,14 @@ Any official file can also be sent with Sequential's own method (SysEx Librarian
 | Live sound parameters (Full view); plugin | no | 1.5.3.0 |
 | Remote panel (Machine view) | no | 1.6.0.0 |
 | Fetch the whole project | no | 1.6.1.0 |
+| Read the machine's folders (sounds, beats, projects), fetch from them, folder counts | no | 1.7.1.0 |
 | Send a project back with its Play Lists | no | 1.6.2.0 |
 | Full backup | no | 1.6.6.0 |
 | Repeated full backups in one power-on | no | 1.6.8.0 |
 | Release knobs up to 127 | no | 1.6.7.0, with Tempester Voice |
+| Store a sound, beat or project in a folder of the machine (Library) | yes, without a confirmation | yes |
+| The machine confirms each stored sound | no | 1.7.1.0 |
+| Library: the machine's Sound folders listed, a sound fetched by name | no | 1.7.1.0 |
 
 Each version means « this version or later ». For Release up to 127 with Voice 1.5.1.2, the Main must be 1.6.9.0 or
 later.
@@ -658,5 +708,6 @@ It needs Tempester 1.5.3.0 or later (the official OS ignores NRPN). Volume needs
 - Notes and other messages pass through unchanged. Changes are sent at most 100 per second.
 - The DAW's generic parameter view is used. A learned controller does not move the DAW's own knob.
 - Whether a given DAW routes the plugin's MIDI output is still to be checked. Ableton Live on Windows refused the
-  plugin of app 0.1.4 (it had no audio input); the version with audio input and output was not tried in Live, on
-  Windows or elsewhere.
+  plugin of app 0.1.4 (it had no audio input); the version with audio input and output loads in Live on Windows (a
+  user's report, app 0.1.7) and, having no window, shows none. Whether Live lists its parameters and routes its MIDI
+  output is not known.

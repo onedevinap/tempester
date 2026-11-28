@@ -71,20 +71,15 @@ window.Tempester.libflow = (function () {
   bridge.on("lib_report", (m) => {
     const lines = [];
     if (m.damaged)
-      lines.push(
-        "The library index was damaged: it was set aside (" +
-          m.damaged +
-          ") and rebuilt from the files.",
-      );
+      lines.push("The library list was damaged: rebuilt from the files (old one kept as " + m.damaged + ").");
     for (const [key, text] of [
-      ["added", "Found in the folder and added"],
-      ["dropped", "File missing, entry dropped"],
-      ["changed", "Changed outside the app"],
-      ["unreadable", "Not a Tempest file here, left alone"],
+      ["added", "Added"],
+      ["dropped", "Missing, removed from the list"],
+      ["changed", "Changed outside Tempester"],
+      ["unreadable", "Not a Tempest file, ignored"],
     ])
       for (const what of m[key] || []) lines.push(text + ": " + what);
-    if (lines.length)
-      add({ title: "Library check (" + m.kind + ")", lines, bad: false });
+    if (lines.length) add({ title: "Library check", lines, bad: false });
   });
 
   bridge.on("error", (m) => {

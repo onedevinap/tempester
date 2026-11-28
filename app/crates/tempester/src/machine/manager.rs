@@ -18,6 +18,7 @@ use crate::event::Event;
 use crate::json::{obj, Json};
 use crate::library::command::LibCommand;
 use crate::library::inspect::{detect_kind, inspect, Facts};
+use crate::library::machine_folder::machine_folder_of;
 use crate::library::model::{kind_name, Index, Item, KINDS};
 use crate::library::plan::{evaluate, Candidate, Outcome, Policy, Verdict};
 use crate::library::{date_text, diff, now_secs, origin, Library};
@@ -50,6 +51,18 @@ impl Machine {
             LibCommand::Compare { id, version } => self.publish_compare(&id, version),
             LibCommand::SendCheck { kind, id } => self.send_check(kind, &id),
             LibCommand::SendApply { kind, id, machine } => self.send_apply(kind, &id, &machine),
+            LibCommand::StoreOnMachine { id, folder } => self.store_on_machine(&id, &folder),
+            LibCommand::MachineList { kind, folder } => self.machine_list(kind, &folder),
+            LibCommand::MachineCounts => self.machine_counts(),
+            LibCommand::MachineFetch {
+                kind,
+                folder,
+                names,
+            } => self.machine_fetch(kind, &folder, &names),
+            LibCommand::FetchInto { kind, folder } => {
+                self.fetch_into = folder.map(|f| (kind, f));
+                Ok(())
+            }
             LibCommand::ProjectCheck { id, version } => self.project_check(&id, version),
             LibCommand::ProjectSend {
                 id,
@@ -72,23 +85,19 @@ impl Machine {
         let (title, lines, touched): (&str, Vec<String>, Vec<Kind>) = match command {
             LibCommand::Favourite { ids, on } => {
                 let n = library.set_favourite(&ids, on)?;
-                let what = if on { "Marked" } else { "Unmarked" };
+                let what = if on { "added to" } else { "removed from" };
                 (
                     "Favourite",
-                    vec![format!("{what} {n} item(s) as favourite.")],
+                    vec![format!("{n} item(s) {what} favourites.")],
                     self.kinds_of(&ids)?,
                 )
             }
             LibCommand::Tag { ids, add, tag } => {
                 let n = library.set_tag(&ids, add, &tag)?;
-                let what = if add {
-                    "Added the tag to"
-                } else {
-                    "Removed the tag from"
-                };
+                let what = if add { "added to" } else { "removed from" };
                 (
                     "Tags",
-                    vec![format!("{what} \"{}\" on {n} item(s).", tag.trim())],
+                    vec![format!("Tag \"{}\" {what} {n} item(s).", tag.trim())],
                     self.kinds_of(&ids)?,
                 )
             }
@@ -103,6 +112,10 @@ impl Machine {
             LibCommand::Move { ids, folder } => {
                 let touched = self.kinds_of(&ids)?;
                 ("Move", library.move_items(&ids, &folder)?, touched)
+            }
+            LibCommand::SortInto { ids, folder } => {
+                let touched = self.kinds_of(&ids)?;
+                ("Sort", library.sort_into(&ids, &folder)?, touched)
             }
             LibCommand::Duplicate { id } => {
                 let (copy, line) = library.duplicate(&id)?;
@@ -187,19 +200,26 @@ impl Machine {
             fetched,
             capture: None,
             label: stem.to_string(),
+            machine_folder: None,
             facts,
         })
     }
 
     /// Judges the candidates. Without `always_ask`, a batch of only new items is written at once; anything else
-    /// (a duplicate, a modified version, every project) waits for the user's choice in a review.
+    /// (a duplicate, a modified version, every project) waits for the user's choice in a review. The folder of
+    /// `lib_fetch_into` goes to the candidates of its kind that come from the machine (never to an import).
     pub(super) fn submit(
         &mut self,
-        candidates: Vec<Candidate>,
+        mut candidates: Vec<Candidate>,
         title: &str,
         source: &'static str,
         always_ask: bool,
     ) -> Result<(), AppError> {
+        if let Some((kind, folder)) = self.fetch_into.take().filter(|_| source != "import") {
+            for candidate in candidates.iter_mut().filter(|c| c.facts.kind == kind) {
+                candidate.machine_folder = Some(folder.clone());
+            }
+        }
         let library = self.library();
         let index = library.snapshot()?;
         let verdicts = evaluate(&index, &candidates);
@@ -215,7 +235,7 @@ impl Machine {
         }
         if let Some(dropped) = self.plan.replace(plan) {
             let lines = vec![format!(
-                "{}: a newer review replaced it, nothing was written.",
+                "Replaced by a newer review: nothing was written ({}).",
                 dropped.title
             )];
             self.emit(done_event(&dropped.title, &lines));
@@ -247,7 +267,7 @@ impl Machine {
 
     fn cancel_plan(&mut self) -> Result<(), AppError> {
         if let Some(plan) = self.plan.take() {
-            let lines = vec![format!("{}: cancelled, nothing was written.", plan.title)];
+            let lines = vec![format!("Cancelled: nothing was written ({}).", plan.title)];
             self.emit(done_event(&plan.title, &lines));
             if plan.source == "project" {
                 self.publish_project("idle");
@@ -440,7 +460,7 @@ impl Machine {
     // ---- library -> machine -----------------------------------------------------------------------------------
 
     /// What would go to the machine: the item (or the opened card) and its message.
-    fn send_subject(&mut self, kind: Kind, id: &str) -> Result<Subject, AppError> {
+    pub(super) fn send_subject(&mut self, kind: Kind, id: &str) -> Result<Subject, AppError> {
         let (facts, name, source) = if id.is_empty() {
             let message = match kind {
                 Kind::Sounds => self
@@ -456,7 +476,7 @@ impl Machine {
             };
             let facts = inspect(kind, &message, "opened")?;
             let name = facts.name.clone();
-            (facts, name, "the file opened in the card".to_string())
+            (facts, name, "the opened file".to_string())
         } else {
             let library = self.library();
             let item = library.item(id)?;
@@ -527,13 +547,13 @@ impl Machine {
         let mut lines = Vec::new();
         if token == "none" {
             lines.push(format!(
-                "No answer from the machine: nothing was backed up, as you confirmed. The machine's current {} is replaced.",
+                "No backup: the Tempest did not answer, as you accepted. Its previous {} is replaced.",
                 singular(kind)
             ));
         } else {
             let Some(machine) = self.query_machine(kind)? else {
                 return Err(AppError::Invalid(
-                    "the machine no longer answers: nothing was sent".into(),
+                    "the Tempest no longer answers: nothing was sent".into(),
                 ));
             };
             let index = library.snapshot()?;
@@ -555,7 +575,7 @@ impl Machine {
             if known_as(&index, &machine.hash).is_none() {
                 let kept = library.auto_backup(&machine)?;
                 lines.push(format!(
-                    "The machine's {} \"{}\" was not in the library: it was saved as an auto backup first ({kept}; see Library > Auto backups, it can be opened and sent back).",
+                    "The previous {} \"{}\" is backed up first ({kept}, in Auto backups).",
                     singular(kind),
                     machine.name
                 ));
@@ -563,22 +583,21 @@ impl Machine {
         }
         self.send_sysex(singular(kind), &subject.message)?;
         self.emit(Event::new("sent").with("kind", singular(kind)));
-        lines.insert(
-            0,
-            format!(
-                "Sent \"{}\" ({}) to the machine as its current {}. To undo: open the auto backup or the item you replaced and send it.",
-                subject.name, subject.source, singular(kind)
-            ),
-        );
-        self.emit(done_event("Send to the machine", &lines));
+        lines.insert(0, format!("Sent \"{}\" to Live.", subject.name));
+        lines.push(format!(
+            "To undo: send the previous {} back. Sent from {}.",
+            singular(kind),
+            subject.source
+        ));
+        self.emit(done_event("Send", &lines));
         self.publish_library(kind)
     }
 }
 
 /// What a send is about.
-struct Subject {
+pub(super) struct Subject {
     name: String,
-    facts: Facts,
+    pub(super) facts: Facts,
     message: Vec<u8>,
     source: String,
 }
@@ -593,7 +612,7 @@ fn singular(kind: Kind) -> &'static str {
 
 fn identical_text(kind: Kind, name: &str) -> String {
     format!(
-        "The machine already holds exactly this {} (\"{name}\"): nothing to send, nothing replaced.",
+        "The Tempest already plays this {} (\"{name}\"): nothing to send.",
         singular(kind)
     )
 }
@@ -632,7 +651,7 @@ fn send_plan_event(
         None => (
             "no_answer",
             vec![format!(
-                "The machine did not answer, so its current {noun} cannot be backed up (an original OS does not answer requests). Sending replaces it, and it is lost unless you saved it. Send only if you are sure."
+                "The Tempest did not answer: its current {noun} cannot be backed up and would be lost. Send only if it is saved, or update its OS (Tempester 1.5.2.0)."
             )],
             "none".to_string(),
         ),
@@ -645,7 +664,7 @@ fn send_plan_event(
             Some(place) => (
                 "known",
                 vec![format!(
-                    "Sending replaces the machine's current {noun} \"{}\". It is already in your library as {place}: nothing is lost.",
+                    "Replaces the {noun} \"{}\" on Live, already on the computer as {place}: nothing is lost.",
                     m.name
                 )],
                 m.hash.clone(),
@@ -653,8 +672,8 @@ fn send_plan_event(
             None => (
                 "unknown",
                 vec![format!(
-                    "Sending replaces the machine's current {noun} \"{}\", which is NOT in your library. It is first saved as \"auto backup <date>\" in the history of the machine's current {noun} (Library > Auto backups), then \"{}\" is sent.",
-                    m.name, subject.name
+                    "Replaces the {noun} \"{}\" on Live, NOT on the computer: it is backed up first (Auto backups).",
+                    m.name
                 )],
                 m.hash.clone(),
             ),
@@ -664,7 +683,7 @@ fn send_plan_event(
     if changed {
         lines.insert(
             0,
-            format!("The machine's {noun} changed since you looked: check again."),
+            format!("The Tempest's {noun} changed since you looked: check again."),
         );
     }
     Event::new("lib_send_plan")
@@ -751,6 +770,7 @@ pub(super) fn item_json(item: &Item) -> Json {
         ("beats", item.beats.into()),
         ("sound_type", item.facets.sound_type.clone().into()),
         ("osc", item.facets.osc.clone().into()),
+        ("machine_folder", machine_folder_of(item).into()),
         ("slot", item.slot.into()),
     ])
 }

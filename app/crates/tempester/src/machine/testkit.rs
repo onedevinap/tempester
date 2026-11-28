@@ -70,7 +70,9 @@ impl TestRig {
             // The receiver outlives every emitting thread of a test; a failure only means the test is over.
             let _ = sender.send(event);
         });
-        let machine = Machine::new(Box::new(connector), temp_storage(label), emit);
+        let mut machine = Machine::new(Box::new(connector), temp_storage(label), emit);
+        // The fake machine answers at once: a silent one need not be waited for as long as a real cable.
+        machine.status_wait = std::time::Duration::from_millis(200);
         Self {
             machine,
             events: Events(events),

@@ -200,15 +200,28 @@ pub const FEATURES: [(&str, &str, &str, Option<&str>); 17] = [
 
 /// The fourth field of a `FEATURES` row is the version a feature is known to start with, for a release whose patch list
 /// the app does not hold yet (a release not built here): the feature is on for an announced version of the same
-/// `major.minor` line from it on (`1.6.6.0`, `1.6.10.0`), and `since` says it. A number of another line (`1.8.0.0`,
-/// `9.9.9.9`) says nothing the app can rely on: as for any unknown number, the record decides. Once the release is in
+/// same line from it on (`1.6.6.0`, `1.6.10.0`), and `since` says it. A line is `major.minor` on the frozen 1.x line
+/// and the major number from 2 on (`2.1.0.0` then `2.3.0.0`); a 2.x version also has what its base 1.6.9.0 has
+/// (`versions::line_base`, `refs/adr/003-os-2-line.md`). A number of another line (`1.8.0.0`, `3.0.0.0`, `9.9.9.9`)
+/// says nothing the app can rely on: as for any unknown number, the record decides. Once the release is in
 /// `versions/`, the patch file decides as for every other row and the fourth field goes back to `None`.
 fn at_least(version: &str, minimum: &str) -> bool {
     let numbers = |text: &str| -> Option<Vec<u32>> {
         text.split('.').map(|part| part.parse().ok()).collect()
     };
+    let line = |n: &[u32]| -> usize {
+        if n.first() == Some(&1) {
+            2
+        } else {
+            1
+        }
+    };
     match (numbers(version), numbers(minimum)) {
-        (Some(v), Some(m)) => m.len() >= 2 && v.len() == m.len() && v[..2] == m[..2] && v >= m,
+        (Some(v), Some(m)) if m.len() >= 2 && v.len() == m.len() => {
+            let same_line = line(&v) == line(&m) && v[..line(&v)] == m[..line(&m)];
+            (same_line && v >= m)
+                || versions::line_base(version).is_some_and(|base| at_least(base.version, minimum))
+        }
         _ => false,
     }
 }
@@ -285,16 +298,22 @@ pub fn voice_installed_json(words: Option<&[u16; VOICE_CHIPS]>) -> Json {
 
 /// The OS the machine says it runs (n°39), as the page receives it: `version` is its number, `label` how the page names
 /// it (`Tempester x.y.z.w`), `known` whether the app's versions table has that release (only then can a dump be
-/// compared with its image). `null` when the machine did not announce a version.
+/// compared with its image), and `base`, only for a 2.x number the table does not list, the release its features are
+/// resolved from (`versions::line_base`). `null` when the machine did not announce a version.
 pub fn running_json(announced: Option<&str>) -> Json {
     let Some(version) = announced else {
         return Json::Null;
     };
-    obj([
+    let known = versions::find_version(version).is_some();
+    let mut fields = vec![
         ("version", version.into()),
         ("label", format!("Tempester {version}").into()),
-        ("known", versions::find_version(version).is_some().into()),
-    ])
+        ("known", known.into()),
+    ];
+    if let Some(base) = versions::line_base(version).filter(|_| !known) {
+        fields.push(("base", base.version.into()));
+    }
+    Json::Obj(fields)
 }
 
 /// An OS a dump read back from the machine may prove: what the app last sent, or the release the machine announced.
@@ -353,13 +372,17 @@ pub fn verify_candidates(
 }
 
 /// The version the machine runs as far as the app knows: the exact one it announced (n°39) when this app knows that
-/// release, else the build the install record names. `None` for an OS the app cannot name.
+/// release; else, for an announced 2.x number this app does not list, the release the 2.x line is built on
+/// (`versions::line_base`, 1.6.9.0: a 2.x version has everything it has, `refs/adr/003-os-2-line.md`); else the build
+/// the install record names. `None` for an OS the app cannot name. Only the features and the Release cap follow this
+/// choice: a dump is compared with an exact release only (`verify_candidates`).
 pub(crate) fn version_of(
     announced: Option<&str>,
     record: Option<&InstalledOs>,
 ) -> Option<&'static versions::Version> {
     announced
         .and_then(versions::find_version)
+        .or_else(|| announced.and_then(versions::line_base))
         .or_else(|| record.and_then(|r| versions::find_by_image_sha256(&r.sha256_image)))
 }
 
@@ -761,6 +784,78 @@ mod tests {
         assert!(!at_least("1.8.0.0", "1.6.6.0"), "another line");
         assert!(!at_least("1.6.x.0", "1.6.6.0"), "not a number");
         assert!(!at_least("1.6.6", "1.6.6.0"), "not the same length");
+        assert!(
+            at_least("2.0.0.0", "1.6.6.0"),
+            "a 2.x has what its base 1.6.9.0 has"
+        );
+        assert!(at_least("2.0.0.0", "1.6.9.0"), "its base included");
+        assert!(
+            !at_least("2.0.0.0", "1.6.10.0"),
+            "but not a later 1.6 than its base"
+        );
+        assert!(at_least("2.3.0.0", "2.1.0.0"), "the 2.x line is one line");
+        assert!(!at_least("2.0.0.0", "2.1.0.0"));
+        assert!(
+            !at_least("1.6.9.0", "2.0.0.0"),
+            "the base has nothing of the 2.x line"
+        );
+        assert!(!at_least("3.0.0.0", "1.6.6.0"), "a line with no known base");
+        assert!(!at_least("3.0.0.0", "2.0.0.0"), "another line");
+    }
+
+    #[test]
+    fn test_features_when_a_2_x_number_not_in_the_table_returns_every_1_6_9_0_feature() {
+        // The open line: 2.0.0.0 is a `dev` build (not in the table), a later 2.x release may be newer than this app.
+        for announced in ["2.0.0.0", "2.4.1.0"] {
+            assert!(versions::find_version(announced).is_none(), "{announced}");
+            assert_eq!(
+                features_for(Some(announced), None, None).render(),
+                features_for(Some("1.6.9.0"), None, None).render(),
+                "{announced}: the features of its base"
+            );
+            assert!(os_known(Some(announced), None), "{announced}");
+            for name in ["full_backup_repeat", "release_cap_voice", "voice_versions"] {
+                assert!(
+                    has_feature(Some(announced), None, name, false, false),
+                    "{announced}: {name}"
+                );
+            }
+            assert_eq!(
+                cap_for(Some(announced), None),
+                ReleaseCap::WithAnyTempesterVoice
+            );
+            let six_1512 = [tempest_proto::identity::VOICE_WORD_TEMPESTER_1512; VOICE_CHIPS];
+            assert!(
+                release_max_json(Some(announced), None, Some(&six_1512))
+                    .render()
+                    .contains("[75,127]"),
+                "{announced}: the Release lift with six 0x17 chips"
+            );
+            assert!(
+                verify_candidates(Some(announced), None).is_empty(),
+                "{announced}: a dump is never compared with the base's image"
+            );
+        }
+        // The counter-proofs: a stale 1.6.8.0 record does not win over the announced 2.x, and no other line borrows
+        // 1.6.9.0's features.
+        let record_1680 = InstalledOs {
+            sha256_image: versions::find_version("1.6.8.0")
+                .expect("1.6.8.0 in the table")
+                .sha256_image
+                .into(),
+            ..record()
+        };
+        assert_eq!(
+            cap_for(Some("2.0.0.0"), Some(&record_1680)),
+            ReleaseCap::WithAnyTempesterVoice
+        );
+        for announced in ["1.8.0.0", "3.0.0.0", "2.0.0"] {
+            assert!(!os_known(Some(announced), None), "{announced}");
+            assert!(
+                !has_feature(Some(announced), None, "full_backup", false, false),
+                "{announced}"
+            );
+        }
     }
 
     #[test]
@@ -1100,6 +1195,12 @@ mod tests {
         assert!(running_json(Some("9.9.9.9"))
             .render()
             .contains(r#""known":false"#));
+        assert!(!running_json(Some("9.9.9.9")).render().contains("base"));
+        assert_eq!(
+            running_json(Some("2.0.0.0")).render(),
+            r#"{"version":"2.0.0.0","label":"Tempester 2.0.0.0","known":false,"base":"1.6.9.0"}"#,
+            "a 2.x number the table does not list names the base its features come from"
+        );
         assert_eq!(running_json(None).render(), "null");
     }
 

@@ -8,9 +8,9 @@
    The preview stub plays the machine (EXAMPLE data: nothing real is shown or sent). Walks through: the warning when
    the OS may misread Play Lists (project 1), « send without Play Lists », the progress and the cancel, a project
    with no used list (project 2: no warning, said so), a project of 12 beats on an OS with the fix (project 3), the
-   offer to fetch back and compare, and the answer. Prints measurements and exits 1 when one fails: the Project card
-   keeps its size and its first buttons stay where they are through idle, sending, cancelled and done; the dialogs fit
-   the window; nothing scrolls sideways. Needs Playwright (`playwright-core`) with Chrome and WebKit installed; no
+   offer to fetch back and compare, and the answer. Prints measurements and exits 1 when one fails: Live's project tools
+   (Tempest pane, Live open) keep their size and their first buttons stay where they are through idle, sending,
+   cancelled and done; the dialogs fit the window; nothing scrolls sideways. Needs Playwright (`playwright-core`) with Chrome and WebKit installed; no
    dependency in the project itself. */
 "use strict";
 const fs = require("fs");
@@ -33,25 +33,19 @@ const check = (ok, text) => {
   if (!ok) failures += 1;
 };
 
-/* Size of the Project card and left edge of its first two buttons: they must not move between states. */
+/* Size of Live's project tools and left edge of two of their buttons: they must not move between states. */
+const WAIT = "Wait for Send Project from the Tempest";
+const VERIFY = "Check what the Tempest received";
 async function cardGeometry(page) {
-  return page.evaluate(() => {
-    const card = [...document.querySelectorAll(".lib-card")].find((c) =>
-      c.querySelector('[aria-label="Fetch the project from the machine"]'),
+  return page.evaluate(([wait, verify]) => {
+    const card = [...document.querySelectorAll(".lib-live-tools")].find((c) =>
+      c.querySelector(`[aria-label="${wait}"]`),
     );
     const box = card.getBoundingClientRect();
     const left = (label) =>
-      Math.round(
-        card.querySelector(`[aria-label="${label}"]`).getBoundingClientRect()
-          .left,
-      );
-    return [
-      Math.round(box.width),
-      Math.round(box.height),
-      left("Fetch the project from the machine"),
-      left("Wait for Send Project from the machine's menu"),
-    ];
-  });
+      Math.round(card.querySelector(`[aria-label="${label}"]`).getBoundingClientRect().left);
+    return [Math.round(box.width), Math.round(box.height), left(wait), left(verify)];
+  }, [WAIT, VERIFY]);
 }
 
 async function dialogFits(page) {
@@ -73,7 +67,12 @@ async function run(engineName, launcher, options) {
   const shot = (name) =>
     page.screenshot({ path: path.join(outDir, `${engineName}-${name}.png`) });
   const row = (n) => `.lib-row:nth-child(${n})`;
-  const sendIcon = '[aria-label="Send the whole project to the machine..."]';
+  const sendIcon = '[aria-label="Send to Live..."]';
+  /* A project's send action is in its details pane, once its row is checked. */
+  const send = async (n) => {
+    await page.click(row(n));
+    await page.click(sendIcon);
+  };
   await page.goto(url);
   await page.waitForSelector(".lib-row");
   await page.click("text=/^Projects/");
@@ -82,7 +81,7 @@ async function run(engineName, launcher, options) {
   const idle = await cardGeometry(page);
 
   // project 1: the OS may misread Play Lists
-  await page.click(`${row(1)} ${sendIcon}`);
+  await send(1);
   await page.waitForSelector("dialog[open]");
   await page.waitForTimeout(100);
   await shot("2-warning");
@@ -103,19 +102,19 @@ async function run(engineName, launcher, options) {
   const sending = await cardGeometry(page);
   check(
     JSON.stringify(idle) === JSON.stringify(sending),
-    `the card keeps its size and buttons while sending (${idle} / ${sending})`,
+    `the tools keep their size and buttons while sending (${idle} / ${sending})`,
   );
-  await page.click('.lib-card [aria-label="Cancel"]');
+  await page.click('.lib-live-tools [aria-label="Cancel"]');
   await page.waitForTimeout(200);
   await shot("4-cancelled");
   const cancelled = await cardGeometry(page);
   check(
     JSON.stringify(idle) === JSON.stringify(cancelled),
-    "the card is unchanged after a cancel",
+    "the tools are unchanged after a cancel",
   );
 
   // project 2: no used list, no warning, said so
-  await page.click(`${row(2)} ${sendIcon}`);
+  await send(2);
   await page.waitForSelector("dialog[open]");
   await shot("5-no-warning");
   check(
@@ -127,7 +126,7 @@ async function run(engineName, launcher, options) {
   await page.click('dialog[open] button[value="cancel"]');
 
   // project 3: 12 beats, OS with the fix; send, fetch back and compare
-  await page.click(`${row(3)} ${sendIcon}`);
+  await send(3);
   await page.waitForSelector("dialog[open]");
   await shot("6-partial-beats");
   check(
@@ -142,7 +141,7 @@ async function run(engineName, launcher, options) {
   const done = await cardGeometry(page);
   check(
     JSON.stringify(idle) === JSON.stringify(done),
-    "the card is unchanged when the send is done",
+    "the tools are unchanged when the send is done",
   );
   await page.click('dialog[open] button[value="ok"]');
   await page.waitForSelector("dialog[open]");

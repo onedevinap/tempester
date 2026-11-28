@@ -5,7 +5,7 @@
 - Tempester OS is the official **Main OS 1.5.0.2** of the DSI Tempest with numbered patches (n°1, n°2a...) applied.
 - **Tempester Voice** does the same for the official **Voice OS 1.5** of the six sound chips. It is optional, from
   Tempester 1.6.7.0 on.
-- The latest releases are **Tempester OS 1.7.0.0** and **Tempester Voice 1.5.1.2**. Install the Main first.
+- The latest releases are **Tempester OS 1.7.1.0** and **Tempester Voice 1.5.1.2**. Install the Main first.
 - Every patch is a recipe applied to your own official file, checked by SHA-256.
 
 This page explains each version and each patch: the problem, what changes for you, how it was proved, whether it was
@@ -63,8 +63,9 @@ its own.
 
 **Which one?**
 
-- **1.7.0.0** is the latest release, with everything: 1.6.9.1 plus the Sound of any beat and pad read or written over
-  SysEx (requests `46` and `47`).
+- **1.7.1.0** is the latest release, with everything: 1.7.0.0 plus the files on the machine over SysEx (folder
+  listings, a file by name, the counts of every folder, a beat by number, a status after a received file).
+  1.7.0.0 added the Sound of any beat and pad read or written over SysEx (requests `46` and `47`).
 - **1.5.6.0** is the corrections-only release: the bug fixes, the sound and beat requests and NRPN, without the 1.6
   additions.
 - For the voice chips, Tempester Voice 1.5.1.2 goes on **after** Main 1.6.9.0 or later
@@ -108,6 +109,8 @@ its own.
 | **1.6.9.1** pad settings knobs in order | 1.6.9.0 | n°69 | **installed** (21 Nov) |
 | 1.7.0.0-a (test) | 1.6.9.1 | n°74, 75 (its screens and request `43` show 1.6.9.1) | **installed** (21 Nov) |
 | **1.7.0.0** a Sound by beat and pad over SysEx | 1.6.9.1 | n°74, 75 | **installed** (21 Nov) |
+| 1.7.1.0-a (test) | 1.7.0.0 | n°76-82 (its screens and request `43` show 1.7.0.0) | **installed** (28 Nov) |
+| **1.7.1.0** files on the machine over SysEx | 1.7.0.0 | n°76, 77, 78, 79, 80, 81, 82 | not installed |
 
 What was checked on the machine for the later releases:
 
@@ -132,6 +135,12 @@ What was checked on the machine for the later releases:
   author's ear); a Sound stored into the selected pad on screen: the screen and the pad had the new Sound; listened to
   on the project's Tempest. One try of Revert Snd after a store did not bring the previous Sound back (not
   investigated). Not tried: the LEDs after a store into the pad on screen, DIN.
+- **1.7.1.0-a** (28 Nov), over USB with the sequencer stopped: the counts of every folder answered (36 counts); the
+  listings of Beats 9, Beats 1, Factory, the Beats root (« Init Beat ») and Projects 9; a beat file and a project
+  file of about 123 KB fetched by name, each byte for byte the file sent to the machine earlier; a missing name
+  answered « not found »; the Sound folders listed and a sound fetched by name, the status after a stored sound, a
+  beat by number; a Sound file with a 70-byte path refused. 1.7.1.0 is the same image with its own number. Not tried:
+  DIN, the sequencer playing.
 
 The test versions are kept so that each patch can be checked on its own.
 
@@ -181,6 +190,7 @@ The release that brought each change. Each release contains everything of the ea
 | Pitch, Filter, Aux 1 and Aux 2 Release stop at 123, like Amp Release | 1.6.6.0 |
 | A second full backup in the same power-on no longer stops the voices | 1.6.8.0 |
 | Pad settings page: each knob under the screen changes the value above it (they were mirrored) | 1.6.9.1 |
+| A Sound file sent over MIDI with a path longer than 63 bytes is refused | 1.7.1.0 |
 
 The Release cap exists because the official voices never end a release at 124-127.
 
@@ -214,6 +224,11 @@ The Release cap exists because the official voices never end a release at 124-12
 | The Voice OS of each chip reported (SysEx `45` after `43`) | 1.6.7.0 |
 | Every Tempester Voice version recognised, 1.5.1.2 included | 1.6.9.0 |
 | The Sound of any beat and pad requested (SysEx `46`) or stored (SysEx `47`), the selection untouched | 1.7.0.0 |
+| A status message after a received Sound file or beat: stored, or why not (SysEx `4F`) | 1.7.1.0 |
+| One beat of the project by its number (SysEx `4C`) | 1.7.1.0 |
+| The files of a Sound, Beat or Project folder listed (SysEx `49`) | 1.7.1.0 |
+| A Sound, Beat or Project file fetched by its name (SysEx `4B`) | 1.7.1.0 |
+| The number of files in every folder, in one answer (SysEx `4D`) | 1.7.1.0 |
 
 Notes:
 
@@ -1017,6 +1032,93 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
 - **Limits**: not tried on the machine for the LEDs after a store into the pad on screen, or over DIN. A Sound stored
   into a pad that is sounding applies from its next note: a voice takes its Sound when a note starts (read from the
   code).
+
+### n°76: a status after a received file, and a beat by its number (SysEx `4F`, `4C`)
+
+- **Problem**: the official OS stores a Sound file (`63`) or a beat (`5C`) sent to it without a word: a program could
+  not tell whether it was stored, nor fetch one beat of the project without the whole project.
+- **Effect**: after a received `63` or `5C` the machine answers `F0 01 28 4F <63 or 5C> <code> F7`: `00` stored, `02`
+  beat refused, `04` the file could not be written, `06` the path is empty or too long. Other messages get no status,
+  as before. `F0 01 28 4C nn F7` (beat nn 0-15) returns the `5C nn` message of that beat, exactly as in a project dump;
+  above 15 the answer is `F0 01 28 4F 4C 01 F7`. Byte layouts: [MIDI protocol](midi-protocol.md#files-on-the-machine).
+- **Proof**: simulated with the firmware's own SysEx handling, file receiver and beat sender: `4C` equals the beat
+  messages of request `42` for every beat on both cables; the status after every outcome of a `63` or `5C`, and none
+  after any other message; round trips through the official receiver; every other message as on 1.7.0.0. 12
+  deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB, sequencer stopped): a beat by number, the status after a stored
+  sound.
+- **Limits**: a `62` (Beat file) or `61` (Project file) gets no status. Not tried over DIN or with the sequencer
+  playing.
+
+### n°77: a Sound file path longer than 63 bytes is refused
+
+- **Problem**: the official OS does not check the length of the path of a received Sound file (`63`).
+- **Effect**: a path longer than 63 bytes is refused: nothing is opened or written, and the status is `4F 63 06`. A
+  path of 63 bytes or less is stored exactly as before.
+- **Proof**: simulated with the firmware's own receiver on a model of the file system: every path of 64 bytes or more
+  refused, every shorter path handled as on 1.7.0.0, every other message unchanged. 5 deliberately wrong variants
+  refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): a Sound file with a 70-byte path refused with `4F 63 06`.
+- **Limits**: none known.
+
+### n°78: the files of a Sound folder listed (SysEx `49`)
+
+- **Problem**: the official OS can show its folders only on its own screen.
+- **Effect**: `F0 01 28 49 ff s1 s0 F7` lists the files of Sound folder ff (0-13: Kicks … User 4) from index s, 16
+  names at a time, with the number of files in the folder. Read only: nothing on the machine changes.
+- **Proof**: simulated on a model of the file system: every folder from 0 to 256 files, starts at the edges, the
+  longest names, the file count equal to the machine's own count, the errors. 12 deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): Sound folders listed.
+- **Limits**: names come in the folder's own order; a file written between two requests shifts the list. The time the
+  flash takes to read a folder is not simulated.
+
+### n°79: a Sound file fetched by its name (SysEx `4B`)
+
+- **Problem**: the official OS sends a stored Sound file only from its menu, one at a time, by hand.
+- **Effect**: `F0 01 28 4B ff <name> F7` returns the `63` of that file, exactly what the menu's « Send Sound over MIDI »
+  sends. The file is read whole first, so a file the machine cannot read gives a status (`4F 4B 02` not found, `04`
+  read error) and never a cut message. A name with a `/` or too long is refused before anything is read.
+- **Proof**: simulated: 38 names in 7 folders on both cables equal the menu's own message; refusals, read errors, and
+  a round trip through the official receiver. 11 deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): a sound fetched by name, and « not found » for a missing name.
+- **Limits**: one request at a time: wait for each answer. Not tried over DIN.
+
+### n°80: Beat and Project folders listed (SysEx `49`)
+
+- **Problem**: as n°78, for beats and projects.
+- **Effect**: the same request `49` lists the Beat folders (Factory, Beats 1 to Beats 9, the Beats root where the
+  machine keeps « Init Beat ») and the Project folders (Factory, Projects 1 to Projects 9, the Projects root). Only
+  files are listed, never sub-folders. Folder codes: [MIDI protocol](midi-protocol.md#files-on-the-machine).
+- **Proof**: simulated: every Beat and Project folder from 0 to 256 files and every start edge on both cables, the
+  file count equal to the machine's own, the roots without their sub-folders, the errors. 13 deliberately wrong
+  variants refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): Beats 9, Beats 1, Factory, the Beats root (« Init Beat ») and
+  Projects 9 listed.
+- **Limits**: as n°78.
+
+### n°81: a Beat or Project file fetched by its name (SysEx `4B`)
+
+- **Problem**: as n°79, for beats and projects.
+- **Effect**: request `4B` on a Beat or Project folder returns the `62` (beat) or `61` (project) of that file, exactly
+  what the machine's own « send over MIDI » sends; sent back, it is stored again under the same path. The file is read
+  whole first: a failure gives a status, never a cut message. A project is long: about 120 KB, 40 s over USB.
+- **Proof**: simulated: 79 names in 11 folders, beat files of every size and a whole project, equal to the machine's
+  own message; read failures without a cut message; round trip through the official receiver. 17 deliberately wrong
+  variants refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): a beat file and a project file of about 123 KB, each byte for
+  byte the file sent to the machine earlier.
+- **Limits**: one request at a time; the main loop waits while a project is sent. Not tried over DIN or with the
+  sequencer playing.
+
+### n°82: the number of files in every folder (SysEx `4D`)
+
+- **Problem**: knowing what the machine holds took one listing per folder.
+- **Effect**: `F0 01 28 4D 00 F7` answers the number of files of each of the 36 Sound, Beat and Project folders in one
+  message.
+- **Proof**: simulated: each count equals the count of a listing of that folder; refusals; 36 folders of 256 files
+  each. 11 deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): 36 counts answered.
+- **Limits**: the time the flash takes to read every folder is not simulated; the machine's main loop waits meanwhile.
 
 ## Tempester Voice
 

@@ -4,8 +4,8 @@
 
 - Every firmware change is proved before any install: static checks, and for most changes a simulation of the
   machine's own code, with counter-proofs.
-- Every Tempester OS and Tempester Voice release was installed on one real Tempest, over USB. It now runs Main 1.7.0.0
-  and Voice 1.5.1.2.
+- Every Tempester OS and Tempester Voice release was installed on one real Tempest, over USB. It now runs Main 1.7.1.0-a
+  (the test build of 1.7.1.0) and Voice 1.5.1.2.
 - Not tested yet: Linux with a machine, Windows beyond the app's start and one OS update reported by a user, the
   plugin loaded in a DAW, the DIN cable, and going back to the official OS. The full list is [below](#not-verified).
 
@@ -110,7 +110,8 @@ app's tests.
 ## Verified on a real machine
 
 One Tempest, over USB, each installation with the author's go. Each version replaced the previous one. The machine now
-runs Tempester 1.7.0.0, with Tempester Voice 1.5.1.2 on its six voice chips.
+runs Tempester 1.7.1.0-a (the test build of 1.7.1.0, the same image with 1.7.0.0's number), with Tempester Voice
+1.5.1.2 on its six voice chips.
 
 How the installs were sent:
 
@@ -174,6 +175,12 @@ Release by release:
   Sound (the author); listened to on the project's Tempest. One try of Revert Snd after that store did not bring the
   previous Sound back (not investigated); the original was put back with `47` and read back equal. Not tried: the
   LEDs after a store into the pad on screen, DIN.
+- **1.7.1.0-a** (28 Nov), the test build of 1.7.1.0: installed over USB. Tried over USB with the sequencer stopped:
+  request `4D 00` answered 36 counts; `49` listed Beats 9, Beats 1, Factory, the Beats root (« Init Beat ») and
+  Projects 9; `4B` returned a beat file and a project file of about 123 KB, each byte for byte the file sent to the
+  machine earlier; a missing name answered `4F 4B 02`; `49` and `4B` on the Sound folders, the status after a stored
+  Sound file and `4C` answered as simulated; a Sound file with a 70-byte path was refused (`4F 63 06`). Not tried: DIN,
+  the sequencer playing. 1.7.1.0 itself (the same image with its own number) is not installed yet.
 
 **Why the last flash page is left out of the comparison**
 

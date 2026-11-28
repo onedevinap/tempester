@@ -57,10 +57,11 @@ const features = (count) =>
       { label, on: k < count, since },
     ]),
   );
-const running = (version, known = true) => ({
+const running = (version, known = true, base = undefined) => ({
   version,
   label: "Tempester " + version,
   known,
+  ...(base ? { base } : {}),
 });
 const state = (event, count, run) => ({
   event,
@@ -193,6 +194,18 @@ function runReported(env, panel) {
   assert.match(value(panel, "Version"), /not in this app's table/);
   assert.match(value(panel, "Long notes"), /^From 1\.6\.5\.0/);
   assert.match(textOf(panel), /does not know/);
+
+  // A 2.x number Rust does not list: its features come from the line's base (Rust's `base`), resolved, not guessed.
+  env.receive(state("installed", 12, running("2.0.0.0", false, "1.6.9.0")));
+  assert.strictEqual(
+    value(panel, "Version"),
+    "Tempester 2.0.0.0 (reported by the machine, built on 1.6.9.0)",
+  );
+  assert.strictEqual(tone(panel, "Version"), "good");
+  for (const [, label] of TABLE)
+    assert.strictEqual(value(panel, label), "Available", label);
+  assert.match(textOf(panel), /resolved from its base, Tempester 1\.6\.9\.0/);
+  assert.doesNotMatch(textOf(panel), /From \d/, "no guess when resolved");
 
   env.receive(state("installed", 12, running("1.6.5.0")));
   env.kit.updateSession({ connected: false });
@@ -425,7 +438,16 @@ const broken = [
   ],
   // The reported version: shown, resolves each feature, replaces the hint, is forgotten.
   [PANEL, "running ? S.reported(running) : S.none,", "S.none,"],
-  [PANEL, "if (running && running.known)", "if (false)"],
+  [PANEL, "if (resolved(running)) {", "if (false) {"],
+  // A 2.x number resolved from the line's base (Rust's `base`): resolved like a known release, and said so.
+  [
+    PANEL,
+    "!!(running && (running.known || running.base))",
+    "!!(running && running.known)",
+  ],
+  [PANEL, '? ", built on " + running.base + ")"', '? ", not in this app\'s table)"'],
+  [PANEL, "? S.baseNote(running.base)", "? S.unknownNote"],
+  [PANEL, 'running ? (resolved(running) ? "good" : "warn") : "off",', 'running ? (running.known ? "good" : "warn") : "off",'],
   [
     PANEL,
     'if (!feature.on) return [S.featuresNotHere, "off"];',
@@ -442,14 +464,10 @@ const broken = [
   [PANEL, 'cell.value.setAttribute("title", text);', "void text;"],
   [
     PANEL,
-    "if (running) return running.known ? S.reportedNote : S.unknownNote;",
+    "if (running)\n      return running.known\n        ? S.reportedNote\n        : running.base\n          ? S.baseNote(running.base)\n          : S.unknownNote;",
     "",
   ],
-  [
-    PANEL,
-    "running.known ? S.reportedNote : S.unknownNote",
-    "S.reportedNote",
-  ],
+  [PANEL, "return running.known\n        ? S.reportedNote", "return true\n        ? S.reportedNote"],
   [
     PANEL,
     "featureCells[id] = row(feature.label);",
@@ -476,7 +494,7 @@ const broken = [
   [PANEL, "if (expected && !voiceWaitOver) {", "if (false) {"],
   [PANEL, "voiceWaitOver = true;\n          render(", "render("],
   [PANEL, "view.running ? S.voiceNotReported : S.none", "S.none"],
-  [PANEL, "view.running && view.running.known && feature && feature.on", "view.running && view.running.known"],
+  [PANEL, "resolved(view.running) && feature && feature.on", "resolved(view.running)"],
   [SHARED, "voiceVersions: m.voice_versions || null,", "voiceVersions: view.voiceVersions,"],
   [
     SHARED,

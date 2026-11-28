@@ -15,6 +15,7 @@
 pub mod command;
 pub mod diff;
 pub mod inspect;
+pub mod machine_folder;
 pub mod model;
 pub mod origin;
 pub mod plan;

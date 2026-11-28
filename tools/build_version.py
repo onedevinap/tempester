@@ -18,7 +18,8 @@ copies and fields read from the stock image, Docs/patch-recipe-format.md), then 
     the fresh build (stale or edited manifest). The app compares these hashes before sending and
     after the installation: the DSI file is never in the repository, so the hashes come from the manifest.
 --record: writes the fresh build's hashes into the manifest (new version, or intended change)
-instead of comparing them; then run tools/generate_rust_tables.py again for the app's tables.
+instead of comparing them; then run tools/generate_rust_tables.py again for the app's tables. Never for a 1.x version:
+the 1.x line is frozen (versions/frozen.tsv) and its refusals say to restore what changed.
 Outputs: <folder>/Tempest_Main_<version>_Tempester.syx and <folder>/Main_<version>.bin; prints their SHA-256.
 A Voice manifest ("os": "voice", kept in versions/voice/, out of the app's tables) lists Voice recipes ("cpu":
 "dspic33f"); the build is a Voice image (.syx id 72, Tempest_Voice_<version>_Tempester.syx, Voice_<version>.bin) and
@@ -38,6 +39,7 @@ TOOLS = Path(__file__).resolve().parent
 HASH_KEYS = ('sha256_image', 'sha256_image_written', 'sha256_syx')
 VOICE_SENT = 0xF600          # bytes of a Voice image an update sends (41 pages of 768 words)
 VOICE_RESET = (0x0415F0, 0x000000)
+FROZEN_LINE = '1.'          # the frozen 1.x line (refs/adr/003-os-2-line.md): its refusals never suggest --record
 _spec = importlib.util.spec_from_file_location('recipe', TOOLS / 'recipe.py')
 recipe = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(recipe)
@@ -95,15 +97,19 @@ def fresh_hashes(image: Path, syx: Path, voice: bool = False) -> dict[str, str]:
 
 def check_recorded(manifest: Path, m: dict, fresh: dict[str, str], stock: str = 'Main_1.5.0.2.bin') -> None:
     """Refuses a manifest whose recorded hashes are missing or differ from the fresh build, naming file and field."""
-    fix = f'python3 -I tools/build_version.py {manifest} <{stock}> <folder> --record'
+    if str(m.get('version', '')).startswith(FROZEN_LINE):
+        # A frozen version is never re-recorded: the fix is to restore what changed (refs/adr/003-os-2-line.md).
+        fix = ('restore the recipe or manifest that changed: the 1.x line is frozen (versions/frozen.tsv, '
+               'refs/adr/003-os-2-line.md), a new version opens on the 2.x line')
+    else:
+        fix = f'to record it: python3 -I tools/build_version.py {manifest} <{stock}> <folder> --record'
     for key in HASH_KEYS:
         if key not in m:
             # The verifier's counter-proof looks for "<manifest> : <field> " in this message.
-            sys.exit(f'refused: {manifest} : {key} is missing; fresh build value {fresh[key]}; '
-                     f'to record it: {fix}')
+            sys.exit(f'refused: {manifest} : {key} is missing; fresh build value {fresh[key]}; {fix}')
         if m[key] != fresh[key]:
             sys.exit(f'refused: {manifest} : {key} records {m[key]} but the fresh build gives {fresh[key]} '
-                     f'(stale or edited manifest); if the change is intended: {fix}')
+                     f'(stale or edited manifest); {fix}')
 
 
 def record(manifest: Path, m: dict, fresh: dict[str, str]) -> None:

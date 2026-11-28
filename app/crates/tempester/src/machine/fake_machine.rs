@@ -9,11 +9,14 @@
 //! as on the machine); with the n°28 defect switched on it reads the Play Lists like the stock OS (`shifted_lists`).
 //! Request `44` is answered with the eight synthetic messages of the full backup in the wire format of 1.6.6.0
 //! (`full_backup::synthetic`), its `76` holding the pad channels of its panel.
+//! Its folders (`fake_folders`) keep the sound, beat and project files it is sent; as a 1.7.1.0 or later it lists
+//! them, sends them back by name and counts them.
 //! `debug_send` plays the Debug-menu OS sends, one of them as a constant (as seen on the real machine).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::fake_folders::{stored_status, FakeFolders};
 use super::fake_panel::FakePanel;
 use tempest_midi::message::Message;
 use tempest_midi::{FakeTransport, StreamParser};
@@ -57,6 +60,11 @@ impl Default for FakeOs {
 }
 
 impl FakeOs {
+    /// From Tempester 1.7.1.0 (n°76, n°78, n°79): a status after a stored file, folder listings, files by name.
+    fn answers_files(&self) -> bool {
+        self.announced.0 >= [1, 7, 1, 0]
+    }
+
     /// What the machine answers to the version request: the `43` reply, then the `45` when it has Voice versions.
     fn version_answers(&self) -> Vec<Vec<u8>> {
         let mut out: Vec<Vec<u8>> = self.announced.reply().into_iter().collect();
@@ -153,6 +161,8 @@ struct State {
     /// `None`: a machine without the remote panel (original OS, or a Tempester before 1.6.0.0).
     panel: Option<FakePanel>,
     os: FakeOs,
+    /// The folders a `63`, `62` or `61` fills (answered from 1.7.1.0: `fake_folders`).
+    folders: FakeFolders,
 }
 
 fn initial_sound() -> Sound {
@@ -194,6 +204,7 @@ pub fn scripted_with(
         project_defect,
         panel: remote_panel.then(|| FakePanel::with_pad_notes(pad_notes)),
         os,
+        folders: FakeFolders::default(),
     });
     transport.set_responder(Box::new(move |packet| {
         let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -281,6 +292,24 @@ fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
         let defect = state.project_defect.load(Ordering::SeqCst);
         state.project.keep(received, defect);
         return Vec::new();
+    }
+    // Any OS stores a beat or project file it receives, without a word.
+    if state.folders.store_file(sysex) {
+        return Vec::new();
+    }
+    let files = state.os.answers_files();
+    if files {
+        if let Some(reply) = state.folders.answer(sysex) {
+            return vec![reply];
+        }
+    }
+    if let Ok(SoundMessage::File { name, sound }) = sound_message::decode(sysex) {
+        let code = state.folders.store(&name, sound);
+        return if files {
+            vec![stored_status(code)]
+        } else {
+            Vec::new()
+        };
     }
     if let Ok(SoundMessage::Current(sound)) = sound_message::decode(sysex) {
         state.sound = sound;

@@ -1,7 +1,8 @@
-/* The whole project, for the Library page: the compact "Project" card (fetch it from the machine, or wait for the
-   menu's Send Project, with progress; and the progress, cancel and « fetch it back and compare » of a project sent
-   back from the library) whose long explanations are in info badges. What to keep of what arrives is decided in
-   the review dialog, what a send replaces in the project dialog (lib-dialogs.js). Loaded before the page. */
+/* The whole project, for the Library page: the strip of « Live » for projects on the Tempest side (« ← Fetch » asks
+   the machine for it, lib-panes.js; here: wait for the menu's Send Project, the progress, and the progress, cancel and
+   « fetch it back and compare » of a project sent back from the library), whose long explanations are in an info
+   badge. What to keep of what arrives is decided in the review dialog, what a send replaces in the project dialog
+   (lib-dialogs.js). Loaded before the page. */
 "use strict";
 window.Tempester = window.Tempester || {};
 window.Tempester.project = (function () {
@@ -12,14 +13,14 @@ window.Tempester.project = (function () {
 
   const S = {
     title: "Project",
-    lead: "Bring the whole project (up to 16 beats and their sounds) from the machine into the library, in one click. Needs Tempester 1.6.1.0 or later; there is nothing to do on the machine. Before anything is written, a review says what is new, identical to something already in the library, or a modified version of it.",
-    receiveHint:
-      'For an older OS: click "Wait for Send Project", then on the machine open the menu and choose Send Project (on the MIDI cable set in System).',
-    note: "A whole project is kept as two files: the exact capture of what the machine sent (evidence, never sent back) and the same project in the standard layout. Its beats and sounds are listed under Beats and Sounds, in a folder named after the project.",
+    lead: "← fetches the whole project (its beats and sounds) into the folder open on the computer; a review comes first. Update the Tempest's OS for this (Tempester 1.6.1.0).",
+    receiveHint: "With an older OS: press Wait, then choose Send Project in the Tempest's menu.",
+    note: "Its beats and sounds also appear under Beats and Sounds, in a folder named after it.",
     sendNote:
-      "To send a project back, use the send button on its row in the Projects list: the standard file goes (never the capture), after the machine's own project is looked at and backed up when the library does not know it. Beats then arrive one by one, and you can fetch the project back and compare it with what was sent.",
-    fetch: "Fetch the project from the machine",
-    receive: "Wait for Send Project from the machine's menu",
+      "To send one back: check it on the computer, open Live, press →. The Tempest's project is backed up first.",
+    ask: "Ask the Tempest for its project",
+    open: "Open a project file (goes to Unsorted)",
+    receive: "Wait for Send Project from the Tempest",
     cancel: "Cancel",
     fakeButton: "Play the machine's Send Project (fake machine)",
     fakePartialButton: "Play a Send Project with absent beats (fake machine)",
@@ -27,58 +28,26 @@ window.Tempester.project = (function () {
       "The fake machine reads Play Lists correctly. Click to make it read them like the stock OS (n°28 defect).",
     fakeDefectOn:
       "The fake machine reads Play Lists like the stock OS (n°28 defect). Click to make it read them correctly.",
-    cancelSend: "Cancel the project send",
-    verify: "Fetch the project back from the machine and compare it with what was sent",
-    sending: (m) =>
-      m.message
-        ? "Sending the project: beat " + m.message + " of " + m.beats + "."
-        : "Sending the project: the 5E header.",
-    sent: (m) =>
-      "Project sent: the 5E header and " +
-      m.beats +
-      " beat(s). Fetch it back and compare to check it.",
-    sendCancelled: (m) =>
-      "Send cancelled after " +
-      m.sent +
-      " bytes: the machine's project is a mix of the sent project and its previous one.",
-    listening:
-      "Waiting for the machine. Now open its menu and choose Send Project.",
-    asking: "Asking the machine for its project. Nothing to do on the machine.",
-    receiving: (m) => "Receiving the project: beat " + m.beat + " received.",
-    header: "Project header received, waiting for the first beat.",
-    review:
-      "Project received. Choose what to keep in the window that opened: nothing is written before.",
-    absent: (m) =>
-      " PARTIAL PROJECT, not a complete one: beat" +
-      (m.absent_beats.length > 1 ? "s " : " ") +
-      m.absent_beats.join(", ") +
-      " not sent (not marked present on the machine, or the transfer stopped).",
+    cancelSend: "Stop sending",
+    verify: "Check what the Tempest received",
+    sending: (m) => (m.message ? "Sending: beat " + m.message + " of " + m.beats + "." : "Sending: project settings."),
+    sent: (m) => "Project sent: " + m.beats + " beat(s).",
+    sendCancelled: () => "Send cancelled. The Tempest's project is now a mix of old and new.",
+    listening: "Waiting: choose Send Project in the Tempest's menu.",
+    asking: "Asking the Tempest for its project...",
+    receiving: (m) => "Receiving: beat " + m.beat + ".",
+    header: "Receiving: project settings.",
+    review: "Received. Choose what to keep.",
+    absent: (m) => " Incomplete: beat" + (m.absent_beats.length > 1 ? "s " : " ") + m.absent_beats.join(", ") + " missing.",
     saved: (m) =>
-      "Project reviewed: " +
-      m.written +
-      " written, " +
-      m.updated +
-      " updated, " +
-      m.skipped +
-      " skipped (" +
-      m.beats +
-      " of " +
-      m.total +
-      " beats, " +
-      m.sounds +
-      " distinct sounds" +
-      (m.duplicates
-        ? ", " +
-          m.duplicates +
-          " repeated sounds left out; every beat file still holds all its sounds"
-        : "") +
-      "). Where each file went is in Messages." +
-      (m.partial ? S.absent(m) : ""),
+      "Project saved: " + m.written + " new, " + m.updated + " updated, " + m.skipped + " skipped (" + m.beats +
+      " of " + m.total + " beats, " + m.sounds + " sounds" + (m.duplicates ? ", " + m.duplicates + " repeats not kept twice" : "") +
+      ")." + (m.partial ? S.absent(m) : ""),
     idle: "Nothing fetched yet.",
-    cancelled: "Cancelled: nothing was written.",
+    cancelled: "Cancelled. Nothing saved.",
   };
 
-  function card() {
+  function tools() {
     const els = {};
     els.status = el("p", { class: "lib-card-status", role: "status" }, S.idle);
     els.status.setAttribute("title", S.idle);
@@ -89,12 +58,14 @@ window.Tempester.project = (function () {
     }
     els.bar = el("div");
     els.meter = el("div", { class: "progress slim", hidden: true }, els.bar);
-    els.fetch = icons.button(
-      "fetch",
-      S.fetch,
-      () => bridge.send("fetch_project"),
-      { variant: "primary", text: "Fetch" },
-    );
+    els.ask = icons.button("refresh", S.ask, () => bridge.send("ask_project"));
+    const picker = el("input", { type: "file", accept: ".syx", class: "hidden-input", tabindex: "-1" });
+    picker.addEventListener("change", async () => {
+      const file = picker.files[0];
+      picker.value = "";
+      if (file) window.Tempester.libflow.importFiles([await bridge.readFileHex(file)]);
+    });
+    els.open = el("span", {}, icons.button("open", S.open, () => picker.click()), picker);
     els.receive = icons.button(
       "play",
       S.receive,
@@ -127,36 +98,32 @@ window.Tempester.project = (function () {
     els.fakePartial.hidden = true;
     const node = el(
       "div",
-      { class: "card lib-card compact" },
-      el(
-        "div",
-        { class: "lib-card-head" },
-        icons.icon("project"),
-        el("h3", {}, S.title),
-        icons.info(
-          S.lead + " " + S.receiveHint + " " + S.note + " " + S.sendNote,
-          "About the project",
-        ),
-      ),
+      { class: "lib-live-tools" },
       els.status,
       el(
         "div",
         { class: "toolbar" },
-        els.fetch,
+        els.ask,
+        els.open,
         els.receive,
-        els.cancel,
         els.verify,
+        // after the others: appearing while a project moves, it shifts none of them
+        els.cancel,
         el("span", { class: "grow lib-meter" }, els.meter),
         els.fake,
         els.fakePartial,
         els.defect,
+        icons.info(
+          S.lead + " " + S.receiveHint + " " + S.note + " " + S.sendNote,
+          "About the project",
+        ),
       ),
     );
 
     let verifiable = false;
     function busy(on) {
       els.receive.disabled = on || !kit.session.connected;
-      els.fetch.disabled = on || !kit.session.connected;
+      els.ask.disabled = on || !kit.session.connected;
       els.cancel.hidden = !on;
       els.verify.disabled = on || !verifiable || !kit.session.connected;
     }
@@ -165,10 +132,8 @@ window.Tempester.project = (function () {
     async function offerVerify() {
       const ok = await window.Tempester.dialogs.confirm({
         title: "Project sent",
-        lines: [
-          "The project was sent to the machine. Fetch it back and compare it with what was sent? This only reads the machine: nothing is changed on it.",
-        ],
-        okLabel: "Fetch it back and compare",
+        lines: ["Check what the Tempest received? This only reads it."],
+        okLabel: "Check",
         noLabel: "Not now",
       });
       if (ok) bridge.send("lib_project_verify");
@@ -241,5 +206,5 @@ window.Tempester.project = (function () {
     return node;
   }
 
-  return { card };
+  return { tools };
 })();

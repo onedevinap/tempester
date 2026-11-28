@@ -172,7 +172,7 @@ impl Library {
         for (item, target) in &plan {
             self.move_files(item, target)?;
             lines.push(format!(
-                "Moved \"{}\" from {}/{} to {}/{target}. To undo: move it back to its previous folder.",
+                "Moved \"{}\" from {}/{} to {}/{target}. To undo: move it back.",
                 item.name,
                 kind_name(item.kind),
                 item.path,
@@ -248,7 +248,7 @@ impl Library {
         let (size, mtime) = stats(&path);
         let created = now_secs();
         let line = format!(
-            "Duplicated \"{}\" as {}/{relative}. Both files hold the same data. To undo: delete the copy (it goes to the trash).",
+            "Duplicated \"{}\" as {}/{relative}. To undo: move the copy to the trash.",
             source.name,
             kind_name(source.kind)
         );
@@ -318,7 +318,7 @@ impl Library {
             }
         })?;
         Ok(vec![format!(
-            "Restored \"{}\" to the version of {} ({}/{}). The version it replaced (from {}) is in its history. To undo: restore that one.",
+            "Restored \"{}\" to its version of {} ({}/{}). To undo: restore the one of {} from its history.",
             item.name,
             date_text(version.date),
             kind_name(item.kind),
@@ -373,6 +373,7 @@ fn slot_item(id: &str, kind: Kind, name: &str, now: i64) -> Item {
         capture: None,
         beats: None,
         facets: Facets::default(),
+        machine_folder: None,
         slot: true,
     }
 }

@@ -9,23 +9,14 @@ const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
 const { all, textOf, load, tick, controls, press } = require("./fake-dom.js");
+const { SCRIPTS } = require("./library-files.js");
 
-const FILES = [
-  "bridge.js",
-  "icons.js",
-  "kit.js",
-  "project-ui.js",
-  "lib-model.js",
-  "lib-dialogs.js",
-  "lib-flow.js",
-  "lib-browser.js",
-  "page-library.js",
-];
+const FILES = SCRIPTS;
 
 const TOKEN = "c".repeat(64);
-const SEND_ROW = "Send the whole project to the machine...";
+const SEND_ROW = "Send to Live...";
 const WARNING =
-  "The machine's OS may misread Play Lists: lists after a used one can come back wrong; beats and sounds are not affected.";
+  "The Tempest's OS may misread Play Lists: lists after a used one can come back wrong; beats and sounds are not affected.";
 
 function project(id, name, extra) {
   return Object.assign(
@@ -107,11 +98,11 @@ const plan = (extra) =>
       guard: "fixed",
       installed: "Tempester 1.6.2.0",
       lines: [
-        "Sending replaces the machine's whole project in RAM: its beats, their sounds and its 4 Play Lists. It is not saved to the machine's flash until you save it there.",
-        "The machine's current project is NOT in your library. It is first saved as \"auto backup <date>\".",
+        "Replaces the whole project on Live: its beats, sounds and 4 Play Lists. Save it on the Tempest to keep it after power-off.",
+        "The project on Live is NOT on the computer: it is backed up first (Projects > Auto backups).",
       ],
       warning: [],
-      without_lists: ["Send without Play Lists: the machine's own 4 Play Lists become empty."],
+      without_lists: ["Send without Play Lists: safe, but the Tempest's 4 Play Lists become empty."],
     },
     extra,
   );
@@ -122,10 +113,14 @@ const values = (spec) => Array.from(spec.buttons, (b) => b.value);
 
 /* ---- the send action ------------------------------------------------------------------------------------------ */
 
+const rowNamed = (root, text) =>
+  withClass(root, "lib-row").find((n) => textOf(n).includes(text));
+
 function checkActions(ctx) {
   const { env, root } = ctx;
+  rowNamed(root, "Project A.syx").fire("click", {});
   const sends = controls(root, SEND_ROW);
-  assert.ok(sends.length, "a project row has a send action");
+  assert.ok(sends.length, "a project has a send action in its details");
   assert.ok(!sends[0].disabled, "the send action of a project is enabled");
   sends[0].click();
   assert.deepStrictEqual(
@@ -133,10 +128,14 @@ function checkActions(ctx) {
     ["lib_project_check\tp1\t-"],
     "the check goes out first, for the project file",
   );
-  const slotSend = controls(root, "Send (open a version from its history)");
-  assert.ok(slotSend.length && slotSend[0].disabled, "an auto backup is sent from its history");
-  const opens = controls(root, "Open (not available for projects)");
-  assert.ok(opens.length && opens[0].disabled, "a project is not opened in a card");
+  const opens = controls(root, "Open (not for projects)");
+  assert.ok(opens.length && opens[0].disabled, "a project is not opened in Live");
+  // Store → with Live open on the right: the same check, for the checked project
+  env.sent.length = 0;
+  press(root, "Store on the Tempest");
+  assert.deepStrictEqual(Array.from(env.sent), ["lib_project_check\tp1\t-"], "Store → to Live is the same send");
+  rowNamed(root, "Machine: current project").fire("click", {});
+  assert.strictEqual(controls(root, SEND_ROW).length, 0, "an auto backup is sent from its history, not as a whole");
 }
 
 async function checkHistory(ctx) {
@@ -159,7 +158,7 @@ async function checkHistory(ctx) {
     ],
   });
   await tick();
-  const label = "Send this version to the machine as a whole project...";
+  const label = "Send this version to Live...";
   const buttons = controls(root, label);
   assert.strictEqual(buttons.length, 2, "each version of an auto backup can be sent");
   env.sent.length = 0;
@@ -187,10 +186,12 @@ async function checkConfirmations(ctx) {
   let spec = await answer(plan(), "normal");
   assert.deepStrictEqual(values(spec), ["cancel", "normal"]);
   const text = bodyText(spec);
-  assert.ok(text.includes("whole project in RAM"), "says what is replaced");
-  assert.ok(text.includes("not saved to the machine's flash"), "says it is not in flash");
-  assert.ok(text.includes("auto backup"), "says where the machine's project goes");
-  assert.ok(text.includes("includes the Play List fix"), "says why there is no warning");
+  assert.ok(text.includes("whole project on Live"), "says what is replaced");
+  assert.ok(text.includes("keep it after power-off"), "says it is not kept after power-off");
+  assert.ok(text.includes("backed up first"), "says where the machine's project goes");
+  assert.ok(text.includes("reads Play Lists correctly"), "says why there is no warning");
+  assert.strictEqual(spec.title, 'Send "Project A.syx" to Live?', "the title names what goes to Live");
+  assert.deepStrictEqual(Array.from(spec.buttons, (b) => b.label), ["Cancel", "Send"], "buttons named by their action");
   assert.deepStrictEqual(Array.from(env.sent), ["lib_project_send\tp1\t-\t" + TOKEN + "\tnormal"]);
 
   await answer(plan(), "cancel");
@@ -206,7 +207,7 @@ async function checkConfirmations(ctx) {
   assert.deepStrictEqual(Array.from(env.sent), ["lib_project_send\tmachine-projects\t3\t" + TOKEN + "\tnormal"]);
 
   spec = await answer(plan({ guard: "no_risk", lists_used: [false, false, false, false] }), "normal");
-  assert.ok(bodyText(spec).includes("No Play List of this project can be misread"), "no list used: says so, no warning");
+  assert.ok(bodyText(spec).includes("Its Play Lists are safe on any OS"), "no list used: says so, no warning");
   assert.deepStrictEqual(values(spec), ["cancel", "normal"]);
 
   spec = await answer(plan({ status: "identical", lines: ["The machine already holds exactly this project: nothing to send."] }), "ok");
@@ -269,7 +270,7 @@ async function checkCard(ctx) {
   const { env, root, asked, choice } = ctx;
   const status = () => textOf(withClass(root, "lib-card-status").at(-1));
   const cancel = () => controls(root, "Cancel");
-  const verifyLabel = "Fetch the project back from the machine and compare it with what was sent";
+  const verifyLabel = "Check what the Tempest received";
   const verify = () => controls(root, verifyLabel)[0];
   assert.ok(verify().disabled, "nothing to verify before a send");
 
@@ -283,7 +284,7 @@ async function checkCard(ctx) {
   assert.ok(verify().disabled, "nothing to verify while sending");
 
   env.receive({ event: "project_send", state: "cancelled", beats: 16, sent: 300, total: 1000 });
-  assert.ok(status().includes("cancelled") && status().includes("mix"), "a cancel says what the machine holds");
+  assert.ok(status().includes("cancelled") && status().includes("mix of old and new"), "a cancel says what the machine holds");
   assert.ok(verify().disabled, "a cancelled send leaves nothing to verify");
   assert.strictEqual(cancel().length, 0, "the cancel button goes away");
 
@@ -321,11 +322,12 @@ async function checkVerify(ctx) {
     differences: [],
     notes: ["Beat(s) 5, 6 were not in the sent project."],
     beats_compared: 16,
-    lines: ["The machine holds exactly what was sent."],
+    lines: ["The Tempest has exactly what was sent."],
   });
   await tick();
   let text = bodyText(asked.at(-1));
-  assert.ok(asked.at(-1).title.includes("holds what was sent"));
+  assert.strictEqual(asked.at(-1).title, "The Tempest has what was sent");
+  assert.deepStrictEqual(Array.from(asked.at(-1).buttons, (b) => b.label), ["Close"], "never « OK »");
   assert.ok(text.includes("exactly what was sent") && text.includes("not in the sent project"));
 
   env.receive({
@@ -334,11 +336,11 @@ async function checkVerify(ctx) {
     differences: ["Play List 2 differs: its End word", "beat 7: name \"A\" sent, \"B\" on the machine"],
     notes: [],
     beats_compared: 16,
-    lines: ["The machine does NOT hold exactly what was sent: 2 difference(s)."],
+    lines: ["The Tempest does NOT have exactly what was sent: 2 difference(s)."],
   });
   await tick();
   text = bodyText(asked.at(-1));
-  assert.ok(asked.at(-1).title.includes("does NOT hold"));
+  assert.ok(asked.at(-1).title.includes("does NOT have"));
   assert.ok(text.includes("Play List 2 differs") && text.includes("beat 7: name"), "each difference is reported");
 
   const many = Array.from({ length: 45 }, (_, i) => "difference " + i);

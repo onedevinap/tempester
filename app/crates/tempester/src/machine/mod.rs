@@ -3,7 +3,7 @@
 //! and report through the same `Emitter`.
 //!
 //! One file per subject: `connection` (ports, identity, state), `panel` (NRPN), `sound`, `beat`, `library`,
-//! `manager` (the library manager: duplicate check, review, item actions, sending an item), `kit` (library sounds onto the pads of the machine's beat), `midi_export` (a beat as a Standard MIDI File), `backup`, `full_backup` (the n°62 full machine backup: request, checks, dated folder), `project`, `project_send` (a whole project back to the machine), `os_update`, `os_verify` (read the installed OS back from the machine), `play` (pads, clock master), `pad_map` (the machine's note of each pad: kept, edited, learned from the machine), `sequencer` (Euclidean and probability sequencer on the clock thread), `remote_panel` (keys, LEDs, controls of the 1.6.0.0 remote panel), `perform` (beat-wide positions, FX ribbons, play probability of 1.6.2.0 / 1.6.3.0), `announce` (the exact Tempester version, n°39, and the Pad Function mode, n°40), `editor` (the Panel page's editing tools: history, A/B, variations, MIDI learn), `monitor` (every message in and out, for the Machine page); `connector` and `fake_machine` stand in for real ports.
+//! `manager` (the library manager: duplicate check, review, item actions, sending an item), `machine_folders`, `machine_fetch`, `machine_counts` (the machine's folders: listing, fetching by name, counts; `store_file` the other way), `kit` (library sounds onto the pads of the machine's beat), `midi_export` (a beat as a Standard MIDI File), `backup`, `full_backup` (the n°62 full machine backup: request, checks, dated folder), `project`, `project_send` (a whole project back to the machine), `os_update`, `os_verify` (read the installed OS back from the machine), `play` (pads, clock master), `pad_map` (the machine's note of each pad: kept, edited, learned from the machine), `sequencer` (Euclidean and probability sequencer on the clock thread), `remote_panel` (keys, LEDs, controls of the 1.6.0.0 remote panel), `perform` (beat-wide positions, FX ribbons, play probability of 1.6.2.0 / 1.6.3.0), `announce` (the exact Tempester version, n°39, and the Pad Function mode, n°40), `editor` (the Panel page's editing tools: history, A/B, variations, MIDI learn), `monitor` (every message in and out, for the Machine page); `connector` and `fake_machine` stand in for real ports.
 
 mod announce;
 mod backup;
@@ -11,11 +11,15 @@ mod beat;
 pub mod connection;
 pub mod connector;
 mod editor;
+mod fake_folders;
 pub mod fake_machine;
 mod fake_panel;
 mod full_backup;
 mod kit;
 mod library;
+mod machine_counts;
+mod machine_fetch;
+mod machine_folders;
 mod manager;
 mod midi_export;
 mod monitor;
@@ -32,6 +36,7 @@ mod remote_panel;
 mod send;
 pub mod sequencer;
 mod sound;
+mod store_file;
 #[cfg(test)]
 pub mod testkit;
 
@@ -54,7 +59,7 @@ use tempest_proto::performance::BeatWideReader;
 use tempest_proto::remote;
 use tempest_proto::sound::Sound;
 
-use crate::command::Command;
+use crate::command::{Command, Kind};
 use crate::error::AppError;
 use crate::event::{Emitter, Event};
 use crate::library::plan::Candidate;
@@ -88,6 +93,9 @@ struct PendingPlan {
     project: Option<project::ProjectNote>,
 }
 
+/// How long the app waits for Tempester 1.7.1.0's status or folder answer (within a few hundred ms over USB).
+const STATUS_WAIT: Duration = Duration::from_secs(3);
+
 /// The state of the worker.
 pub struct Machine {
     emit: Emitter,
@@ -99,6 +107,9 @@ pub struct Machine {
     fetched_sound_at: i64,
     fetched_beat_at: i64,
     plan: Option<PendingPlan>,
+    /// The library folder the next fetch is saved into (`lib_fetch_into`, sent by the page just before a fetch); taken
+    /// by the next review, whatever it is, so it never outlives one save.
+    fetch_into: Option<(Kind, String)>,
     project_note: Option<project::ProjectNote>,
     opened_sound: Option<Sound>,
     fetched_beat: Option<BeatData>,
@@ -114,6 +125,9 @@ pub struct Machine {
     project_cancel: Option<CancelToken>,
     /// How long a request for the machine's project waits for its first message (shortened by tests).
     fetch_wait: Duration,
+    /// How long a stored file waits for the machine's status, and a folder request for its answer (Tempester 1.7.1.0;
+    /// shortened by tests).
+    status_wait: Duration,
     sent_project: Option<SentProject>,
     pending_os: Option<PendingOs>,
     verify: Option<VerifyWatch>,
@@ -175,6 +189,8 @@ impl Machine {
             project_sending: Arc::new(AtomicBool::new(false)),
             project_cancel: None,
             fetch_wait: project::REQUEST_WAIT,
+            status_wait: STATUS_WAIT,
+            fetch_into: None,
             sent_project: None,
             pending_os: None,
             verify: None,

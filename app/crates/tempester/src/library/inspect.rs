@@ -14,23 +14,8 @@ use super::model::Facets;
 use crate::command::Kind;
 use crate::error::AppError;
 
-/// The 14 Sound Type folders of the machine's file system (`refs/firmware-main.md` 3.3).
-const SOUND_TYPES: [&str; 14] = [
-    "Kicks",
-    "Snares",
-    "HiHats",
-    "Toms",
-    "Cymbals",
-    "Percussion",
-    "Noise",
-    "Bass",
-    "Lead",
-    "Misc",
-    "User 1",
-    "User 2",
-    "User 3",
-    "User 4",
-];
+/// The 14 Sound Type folders of the machine's file system (`refs/firmware-main.md` 3.3), from the folder code table.
+pub const SOUND_TYPES: [&str; 14] = tempest_proto::folder_codes::SOUND_FOLDERS;
 
 /// Parameters read for the oscillator facets: (label, parameter index, second index for a bank).
 const OSCILLATORS: [(&str, usize, Option<usize>); 4] = [

@@ -765,3 +765,23 @@ fn test_receive_when_a_beat_has_no_name_returns_a_file_named_beat_and_its_number
 
     assert!(list(&rig, Folder::Beats)[0].ends_with("/01 Beat 01.syx"));
 }
+
+#[test]
+fn test_ask_project_when_the_machine_answers_returns_its_beats_names_and_saves_nothing() {
+    let mut rig = TestRig::connected("ask-project");
+    rig.machine.fetch_wait = std::time::Duration::from_millis(200);
+
+    rig.machine.handle(Command::AskProject);
+
+    let asked = rig.expect("project_asked");
+    assert_eq!(asked.field("beats"), Some(&16usize.into()));
+    assert!(
+        rig.machine
+            .library()
+            .list(crate::command::Kind::Projects)
+            .unwrap()
+            .0
+            .is_empty(),
+        "nothing saved"
+    );
+}

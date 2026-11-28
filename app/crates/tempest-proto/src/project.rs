@@ -58,7 +58,9 @@ const LIST_NAME_WORDS: usize = 10;
 pub const PLAY_LISTS: usize = LISTS;
 
 mod compare;
+mod file;
 pub use compare::{compare, Comparison, Difference};
+pub use file::from_file_data;
 
 /// Why a message of a project was refused; each says what is wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +93,8 @@ pub enum ProjectError {
     },
     /// The project ended (or the wait did) without its header.
     NoHeader,
+    /// Bytes after the 16th beat of a project file.
+    FileTrailing(usize),
 }
 
 impl fmt::Display for ProjectError {
@@ -118,6 +122,10 @@ impl fmt::Display for ProjectError {
             Self::HeaderTrailing(n) => write!(f, "{n} unexpected byte(s) end the project header"),
             Self::Beat { index, error } => write!(f, "beat {}: {error}", index + 1),
             Self::NoHeader => write!(f, "no project header (5E) was received"),
+            Self::FileTrailing(n) => write!(
+                f,
+                "{n} unexpected byte(s) follow the 16 beats of the project file"
+            ),
         }
     }
 }

@@ -225,8 +225,8 @@ fn test_check_when_project_is_complete_returns_the_replacement_text_and_no_parti
     let plan = check(&mut rig, &id);
 
     let lines = text(&plan, "lines");
-    assert!(lines.contains("whole project in RAM"));
-    assert!(lines.contains("not saved to the machine's flash"));
+    assert!(lines.contains("whole project on Live"));
+    assert!(lines.contains("keep it after power-off"));
     assert!(!lines.contains("keep their current content"));
 }
 
@@ -237,7 +237,7 @@ fn test_project_send_when_the_machine_project_is_unknown_returns_an_auto_backup_
     let (mut rig, id) = rig_with("psend-backup", &library_project(0, 16));
     let plan = check(&mut rig, &id);
     assert_eq!(text(&plan, "status"), "\"unknown\"");
-    assert!(text(&plan, "lines").contains("auto backup"));
+    assert!(text(&plan, "lines").contains("backed up first"));
 
     send(&mut rig, &id, &token(&plan), ProjectMode::Normal);
     let events = finish_all(&mut rig);
@@ -255,7 +255,7 @@ fn test_project_send_when_the_machine_project_is_unknown_returns_an_auto_backup_
     let said = events.iter().filter(|e| e.name == "lib_done");
     assert!(said
         .map(|e| text(e, "lines"))
-        .any(|l| l.contains("saved as an auto backup first")));
+        .any(|l| l.contains("is backed up first")));
 }
 
 #[test]
@@ -811,7 +811,7 @@ fn test_project_send_when_the_machine_reports_a_release_without_the_fix_returns_
     let plan = check(&mut rig, &id);
 
     assert_eq!(text(&plan, "guard"), "\"at_risk\"");
-    assert!(text(&plan, "warning").contains("The machine reports Tempester 1.6.1.0"));
+    assert!(text(&plan, "warning").contains("The Tempest reports Tempester 1.6.1.0"));
     send(&mut rig, &id, &token(&plan), ProjectMode::Normal);
     assert!(text(&rig.expect("error"), "message").contains("Send anyway"));
 }
@@ -820,7 +820,7 @@ fn test_project_send_when_the_machine_reports_a_release_without_the_fix_returns_
 fn test_warning_lines_when_nothing_is_known_says_the_app_does_not_know_the_os() {
     let lines = warning_lines(Guard::AtRisk, None, None, &library_project(1, 0)).join(" ");
 
-    assert!(lines.contains("does not know the OS"), "{lines}");
+    assert!(lines.contains("does not know the Tempest's OS"), "{lines}");
     assert!(!lines.contains("last installed"), "{lines}");
 }
 
@@ -829,7 +829,7 @@ fn test_replaced_lines_when_the_os_is_known_says_whether_it_keeps_the_fine_quant
     let project = project_with_quantize(7 << 8, 0x5107);
     let said = |known: Option<bool>| replaced_lines(&project, known).join(" ");
 
-    assert!(said(Some(true)).contains("this machine's OS keeps it"));
+    assert!(said(Some(true)).contains("the Tempest's OS keeps it"));
     assert!(said(Some(false)).contains("does not keep it"));
     assert!(said(None).contains("1.6.5.0 or later"));
     assert!(!said(Some(true)).contains("does not keep it"));

@@ -2,6 +2,8 @@
 """Says which steps of tools/verify.sh a change can reach: `ui`, `docs` or `full`, with the reason.
 
 usage: verify_scope.py <repository> <base ref>      prints `ui`, `docs` or `full`, then one line per reason
+       verify_scope.py <repository> <base ref> --tools
+                                                     prints `tools` or `no-tools`, then one line per reason
        verify_scope.py <repository> --ui-tests       the tests/test_*.py that read the app's page files
        verify_scope.py <repository> --self-test      the classifier's own checks and counter-proofs
 
@@ -20,7 +22,15 @@ include_str! / include_bytes!, test paths, node arguments), every `$P/...` path 
 `<name>.py` a read Python tool loads, transitively. The other steps of the verifier (versions, recipes, guard, Python
 tools, firmware simulations) still run. Anything else, or no change at all, is `full`.
 The merged tree always gets the full verifier before a push; this only spares an agent's documentation commits the
-Rust and page tests (several minutes per copy of the repository)."""
+Rust and page tests (several minutes per copy of the repository).
+
+--tools says whether the change reaches the shared firmware tools: a path under tools/, tests/, patch/ or versions/
+that is not documentation, or a file the export guard reads (refs/symbols*.tsv, anything under public-src/: read by
+tools/export_public.py and its test); no change at all counts as reaching them. With `--scope`, verify.sh runs the steps that
+prove the tools themselves (build_version.py's counter-proofs, the guard's counter-proofs, the Voice recipe
+counter-proofs and the assembler self-test, verify_scope.py's self-test, the Swift tool, tests/test_*.py, the
+simulator self-checks on DSI's images) only when it says `tools`; the Python tests that read the page always run.
+A run that skipped them does not end with "all green"."""
 import re
 import subprocess
 import sys
@@ -37,6 +47,9 @@ UI_PREFIXES = ('app/crates/tempester/ui/', 'app/crates/tempester/ui-tests/')
 # A path to the page folder, written as one string or as path parts ('tempester' / 'ui').
 READS_UI = re.compile(r'''tempester['"]?\s*/\s*['"]?ui(?![-\w])''')
 TOOL_NAME = re.compile(r'''tools/([A-Za-z0-9_]+\.py)''')
+TOOL_PREFIXES = ('tools/', 'tests/', 'patch/', 'versions/')
+# Read by tools/export_public.py (the guard of the public tree) and tests/test_export_public.py, documentation or not.
+EXPORT_INPUTS = ('refs/symbols', 'public-src/')
 
 
 def app_sources(root: Path):
@@ -105,6 +118,16 @@ def classify(changed: list[str], read: set[str]) -> tuple[str, list[str]]:
     return ('full', reasons) if reasons else ('docs', [f'{len(changed)} file(s), none read by the app step'])
 
 
+def reaches_tools(changed: list[str]) -> tuple[bool, list[str]]:
+    """Whether the change reaches the shared firmware tools (`--tools`), with the reasons."""
+    if not changed:
+        return True, ['no change found: nothing proves the tool proofs can be skipped']
+    reasons = [f'{p}: a tool, test, recipe or manifest' for p in changed
+               if p.startswith(TOOL_PREFIXES) and not is_documentation(p)]
+    reasons += [f'{p}: read by the export guard' for p in changed if p.startswith(EXPORT_INPUTS)]
+    return (True, reasons) if reasons else (False, [f'{len(changed)} file(s), none a tool, test, recipe or manifest'])
+
+
 def git_lines(root: Path, *args: str) -> list[str]:
     out = subprocess.run(['git', '-C', str(root), *args], check=True, capture_output=True, text=True).stdout
     return [line for line in out.splitlines() if line]
@@ -167,6 +190,18 @@ def self_test(root: Path) -> int:
         ("the page tests found: test_ui_text_size.py (path in parts, 'tempester' / 'ui')",
          'tests/test_ui_text_size.py' in tests),
         ('a test that reads no page left out: test_manifests.py', 'tests/test_manifests.py' not in tests),
+        ('tools: documentation alone reaches none', not reaches_tools(['Docs/a.md', 'tools/README.md'])[0]),
+        ('tools: app code alone reaches none', not reaches_tools([rust, css])[0]),
+        ('tools: a Python tool reaches them', reaches_tools(['TODO.md', 'tools/build_version.py'])[0]),
+        ('tools: the verifier reaches them', reaches_tools(['tools/verify.sh'])[0]),
+        ('tools: a test reaches them', reaches_tools(['tests/test_manifests.py'])[0]),
+        ('tools: a recipe reaches them', reaches_tools(['patch/voice/dump_wrap.s'])[0]),
+        ('tools: a manifest reaches them', reaches_tools(['versions/2.0.0.0.json'])[0]),
+        ('tools: no change reaches them', reaches_tools([])[0]),
+        ('tools: the symbol table the export guard reads reaches them', reaches_tools(['refs/symbols.tsv'])[0]),
+        ('tools: the Voice symbol table reaches them', reaches_tools(['refs/symbols_voice.tsv'])[0]),
+        ('tools: the public overlay reaches them', reaches_tools(['public-src/docs/testing.md'])[0]),
+        ('tools: another refs/ file reaches none', not reaches_tools(['refs/firmware-main.md'])[0]),
     ]
     failed = [name for name, passed in cases if not passed]
     for name in failed:
@@ -175,6 +210,13 @@ def self_test(root: Path) -> int:
 
 
 def main() -> int:
+    if len(sys.argv) == 4 and sys.argv[3] == '--tools':
+        root = Path(sys.argv[1]).resolve()
+        reached, reasons = reaches_tools(changed_paths(root, sys.argv[2]))
+        print('tools' if reached else 'no-tools')
+        for reason in reasons:
+            print(f'  {reason}')
+        return 0
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     root = Path(sys.argv[1]).resolve()

@@ -74,12 +74,12 @@ window.Tempester.dialogs = (function () {
     return answer === "ok";
   }
 
-  /* Only reads out: one OK button. */
+  /* Only reads out: one Close button. */
   function inform({ title, lines }) {
     return api.ask({
       title,
       body: paragraphs(lines),
-      buttons: [{ label: "OK", value: "ok", variant: "primary" }],
+      buttons: [{ label: "Close", value: "ok", variant: "primary" }],
     });
   }
 
@@ -146,67 +146,47 @@ window.Tempester.dialogs = (function () {
       key: "new",
       verdict: "new",
       title: (n) => n + " new",
-      hint: "Not in the library yet.",
+      hint: "Not on the computer yet.",
       choices: [
-        ["write", "Save them"],
-        ["skip", "Do not save them"],
+        ["write", "Save"],
+        ["skip", "Skip"],
       ],
     },
     {
       key: "identical",
       verdict: "identical",
       title: (n) => n + " identical",
-      hint: "Same data as something already in the library, whatever its name: nothing new to keep.",
+      hint: "Already on the computer, maybe under another name.",
       choices: [
-        ["skip", "Skip them (nothing is written)"],
-        ["copy", "Keep a second copy of each"],
+        ["skip", "Skip"],
+        ["copy", "Keep a copy"],
       ],
     },
     {
       key: "modified",
       verdict: "modified",
       title: (n) => n + " modified",
-      hint: "Same name or slot as an item in the library, with other data: a newer or older version of it.",
+      hint: "Another version of something on the computer.",
       choices: [
-        ["update", "Update: the old version goes to its history"],
-        ["new", "Save as new items, keep the old ones as they are"],
-        ["skip", "Skip them: the library keeps what it has"],
+        ["update", "Update (old version kept in history)"],
+        ["new", "Save as new"],
+        ["skip", "Skip"],
       ],
     },
   ];
 
   function entryLine(entry, group) {
     if (group.verdict === "new") return entry.label;
-    if (entry.in_batch)
-      return (
-        entry.label + ": identical to " + entry.name + " earlier in this batch"
-      );
+    if (entry.in_batch) return entry.label + ": same as " + entry.name + ", above";
     if (group.verdict === "identical")
       return (
-        entry.label +
-        ': already in the library as "' +
-        entry.name +
-        '" (' +
-        entry.kind +
-        "/" +
-        entry.place +
-        ", " +
-        model.formatDate(entry.existing_date) +
-        ")"
+        entry.label + ': same as "' + entry.name + '" (' + entry.kind + "/" + entry.place + ", " +
+        model.formatDate(entry.existing_date) + ")"
       );
     return (
-      entry.label +
-      ': library "' +
-      entry.name +
-      '" of ' +
-      model.formatDate(entry.existing_date) +
-      ", incoming of " +
-      model.formatDate(entry.candidate_date) +
-      " (" +
-      (entry.newer
-        ? "incoming is NEWER"
-        : "incoming is OLDER: it would replace a newer version") +
-      ")"
+      entry.label + ': yours of ' + model.formatDate(entry.existing_date) + ", incoming of " +
+      model.formatDate(entry.candidate_date) + " (" +
+      (entry.newer ? "newer" : "OLDER: it would replace a newer one") + ")"
     );
   }
 
@@ -232,7 +212,7 @@ window.Tempester.dialogs = (function () {
     );
     const toggle = icons.button(
       "chevron-down",
-      "Show the " + entries.length + " item(s)",
+      "Show the list (" + entries.length + ")",
       () => {
         list.hidden = !list.hidden;
       },
@@ -244,7 +224,7 @@ window.Tempester.dialogs = (function () {
         "div",
         { class: "lib-group-head" },
         el("strong", {}, group.title(entries.length)),
-        icons.info(group.hint, "What is this group"),
+        icons.info(group.hint, "What this means"),
         select,
         toggle,
       ),
@@ -268,7 +248,7 @@ window.Tempester.dialogs = (function () {
       el(
         "p",
         { class: "mid" },
-        "Nothing is written until you apply. Replaced versions are kept in each item's history.",
+        "Nothing is saved until you apply. Replaced versions stay in history.",
       ),
     ];
     const answer = await api.ask({
@@ -276,7 +256,7 @@ window.Tempester.dialogs = (function () {
       className: "wide",
       body,
       buttons: [
-        { label: "Cancel: write nothing", value: "cancel" },
+        { label: "Cancel", value: "cancel" },
         { label: "Apply", value: "ok", variant: "primary" },
       ],
     });
@@ -301,30 +281,18 @@ window.Tempester.dialogs = (function () {
     }
     const risky = plan.status === "no_answer";
     return confirm({
-      title: risky ? "No backup is possible" : "Send to the machine?",
-      lines: [
-        '"' +
-          plan.item +
-          '" (' +
-          plan.from +
-          ") goes to the machine as its current " +
-          plan.kind.replace(/s$/, "") +
-          ".",
-        ...plan.lines,
-      ],
+      title: risky ? "No backup possible" : 'Send "' + plan.item + '" to Live?',
+      lines: plan.lines,
       okLabel: risky ? "Send without a backup" : "Send",
       danger: true,
-      noLabel: "Do not send",
     });
   }
 
   /* ---- sending a whole project to the machine ---------------------------------------------------------------- */
 
   const PROJECT_GUARD_NOTE = {
-    no_risk:
-      "No Play List of this project can be misread by the machine's OS (it uses none, or only Play List 4): no warning is needed.",
-    fixed:
-      "The OS the app recorded as installed includes the Play List fix: no warning is needed.",
+    no_risk: "Its Play Lists are safe on any OS (none used, or only Play List 4).",
+    fixed: "The Tempest's OS reads Play Lists correctly.",
   };
 
   /* What the machine holds and what sending a whole project replaces. Resolves with the mode the user chose
@@ -339,14 +307,7 @@ window.Tempester.dialogs = (function () {
     const risky = plan.guard === "at_risk";
     const silent = plan.status === "no_answer";
     const without = silent ? " (no backup)" : "";
-    const lines = [
-      '"' +
-        plan.item +
-        '" (' +
-        plan.from +
-        ") goes to the machine as its whole project.",
-      ...plan.lines,
-    ];
+    const lines = [...plan.lines];
     if (PROJECT_GUARD_NOTE[plan.guard]) lines.push(PROJECT_GUARD_NOTE[plan.guard]);
     const warning = risky
       ? el(
@@ -355,7 +316,7 @@ window.Tempester.dialogs = (function () {
           paragraphs([...plan.warning, ...plan.without_lists]),
         )
       : null;
-    const buttons = [{ label: "Do not send", value: "cancel" }];
+    const buttons = [{ label: "Cancel", value: "cancel" }];
     if (risky) {
       buttons.push(
         { label: "Send anyway" + without, value: "anyway", variant: "danger" },
@@ -374,10 +335,10 @@ window.Tempester.dialogs = (function () {
     }
     const answer = await api.ask({
       title: risky
-        ? "The machine's OS may misread Play Lists"
+        ? "The Tempest's OS may misread Play Lists"
         : silent
-          ? "No backup is possible"
-          : "Send the project to the machine?",
+          ? "No backup possible"
+          : 'Send "' + plan.item + '" to Live?',
       className: "wide",
       body: [...paragraphs(lines), warning],
       buttons,
@@ -394,14 +355,14 @@ window.Tempester.dialogs = (function () {
     return inform({
       title:
         result.state === "match"
-          ? "The machine holds what was sent"
+          ? "The Tempest has what was sent"
           : result.state === "differ"
-            ? "The machine does NOT hold what was sent"
-            : "No answer from the machine",
+            ? "The Tempest does NOT have what was sent"
+            : "No answer from the Tempest",
       lines: [
         ...result.lines,
         ...shown,
-        ...(more > 0 ? ["... and " + more + " more difference(s)."] : []),
+        ...(more > 0 ? ["... and " + more + " more."] : []),
         ...(result.notes || []),
       ],
     });
@@ -419,14 +380,7 @@ window.Tempester.dialogs = (function () {
         el(
           "span",
           {},
-          t.name +
-            " (" +
-            t.kind +
-            "/" +
-            t.path +
-            ", deleted " +
-            model.formatDate(t.trashed) +
-            ")",
+          t.name + " (" + t.kind + "/" + t.path + ", " + model.formatDate(t.trashed) + ")",
         ),
         icons.button("restore", "Restore " + t.name, () =>
           actions.restore(t.id),
@@ -441,7 +395,7 @@ window.Tempester.dialogs = (function () {
             el(
               "p",
               { class: "mid" },
-              "Deleted items wait here. Nothing is deleted for good until you empty the trash.",
+              "Items wait here until you empty the trash.",
             ),
             el("ul", { class: "lib-entries" }, rows),
           ]
@@ -449,18 +403,15 @@ window.Tempester.dialogs = (function () {
       buttons: [
         { label: "Close", value: "cancel" },
         ...(items.length
-          ? [{ label: "Empty the trash...", value: "empty", variant: "danger" }]
+          ? [{ label: "Empty...", value: "empty", variant: "danger" }]
           : []),
       ],
     });
     if (answer !== "empty") return;
     const sure = await confirm({
-      title: "Empty the trash for good?",
-      lines: [
-        items.length +
-          " item(s) and their history will be deleted for good. This cannot be undone.",
-      ],
-      okLabel: "Delete " + items.length + " item(s) for good",
+      title: "Empty the trash?",
+      lines: [(items.length === 1 ? "1 item" : items.length + " items") + " and their history are deleted for good."],
+      okLabel: "Delete for good",
       danger: true,
     });
     if (sure) actions.empty(items.length);

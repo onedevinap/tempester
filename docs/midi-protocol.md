@@ -6,6 +6,8 @@
   each voice chip's version in a `45` message after it), or a full backup.
 - **One Sound by beat and pad** (`46`, answered `47`; `47` to store; status message `4F`, from 1.7.0.0): read or
   store the Sound of any pad of any beat, without changing the selection.
+- **Files on the machine** (`49`, `4B`, `4C`, `4D` and a status after a received file, from 1.7.1.0): list the Sound,
+  Beat and Project folders, fetch a file by name, count every folder, fetch one beat by number.
 - **NRPN** for every sound parameter, both ways.
 - **Remote panel**: keys, LEDs, encoders and knobs as CCs and NRPN.
 - **Reports** from the machine: beat-wide positions, FX ribbons, mixer and tempo values, the Pad Function mode.
@@ -28,6 +30,7 @@ Contents:
 - [Versions](#versions)
 - [SysEx requests](#sysex-requests)
 - [One Sound by beat and pad](#one-sound-by-beat-and-pad)
+- [Files on the machine](#files-on-the-machine)
 - [Full backup](#full-backup)
 - [Identity](#identity)
 - [Sound parameters (NRPN)](#sound-parameters-nrpn)
@@ -63,14 +66,19 @@ Contents:
 | Every Tempester Voice word (`0016`-`0079`) counts for the Release lift and the re-alignment | 1.6.9.0 | n°65 |
 | Request `46` (the Sound of a beat and pad) answered `47`; status message `4F` | 1.7.0.0 | n°74 |
 | Message `47` stores a Sound into a beat and pad | 1.7.0.0 | n°75 |
+| A `63` path longer than 63 bytes refused | 1.7.1.0 | n°77 |
+| Status `4F` after a received `63` or `5C`; request `4C` (one beat by number) | 1.7.1.0 | n°76 |
+| Request `49` (a folder listing): Sound folders; Beat and Project folders | 1.7.1.0 | n°78, n°80 |
+| Request `4B` (a file by name): Sound files; Beat and Project files | 1.7.1.0 | n°79, n°81 |
+| Request `4D` (the counts of every folder) | 1.7.1.0 | n°82 |
 
 From 1.6.8.0, at a second dump in the same power-on, Tempester Voice chips are re-aligned, and a DSI Voice chip
 already read answers an empty message ([Full backup](#full-backup)).
 
 ## SysEx requests
 
-The official OS answers no request. Tempester adds five here, and two more for one Sound by beat and pad
-([below](#one-sound-by-beat-and-pad)). Each reply leaves on the cable set in System > *MIDI: SysEx IN+OUT Cable* (USB
+The official OS answers no request. Tempester adds five here, two more for one Sound by beat and pad
+([below](#one-sound-by-beat-and-pad)) and four for the files on the machine ([below](#files-on-the-machine)). Each reply leaves on the cable set in System > *MIDI: SysEx IN+OUT Cable* (USB
 or DIN). The replies of `40`-`42` are the same messages the machine's menu would send.
 
 | Request | Reply | Content |
@@ -202,6 +210,71 @@ Other values of `ss` are not used by 1.7.0.0. `4F` is not a command of the machi
 - A machine before 1.7.0.0, or with the official OS, ignores `46` and `47` and does not answer. Ask for the version
   with `43` first.
 - Requests are served from the machine's main loop; the sequencer keeps playing.
+
+## Files on the machine
+
+From Tempester 1.7.1.0. Earlier versions answer none of these, but they already store a file sent to them (`63`,
+`62`, `61`), without a word.
+
+**Sending a file to a folder.** The official OS stores a Sound file (`63`), a Beat file (`62`) or a Project file
+(`61`) in the folder its path names, as Save does on the machine; a file of the same name is replaced:
+
+- `F0 01 28 63 L <packed: path NUL, the 128 bytes of the Sound> F7`, path `/S/<folder>/<name>`, one of the 14 Sound
+  folders (Kicks, Snares, HiHats, Toms, Cymbals, Percussion, Noise, Bass, Lead, Misc, User 1 to User 4). `L` is the
+  path length with its NUL. From 1.7.1.0 a path of 64 bytes or more is refused (status `06`).
+- `F0 01 28 62 L <packed: path NUL, word count, the beat> F7`, path `/B/Beats N/<name>`; `F0 01 28 61 L <packed: path
+  NUL, word count, the project> F7`, path `/P/Projects N/<name>`. `L` is one raw byte; the rest is one standard
+  7-bit packing: the path with its NUL, the data size in 16-bit words on 3 bytes (high first), then the data (a beat:
+  the data of a `5F`; a project: the `5E` data then the 16 beats' data). The path holds at most 64 characters.
+- The machine refuses a `62` without a word while its free-space figure is not refreshed: open Load Beat on the
+  machine once after power-on.
+
+**Status (1.7.1.0).** After a received `63` or `5C`, and for a refused request:
+`F0 01 28 4F <command> <code> F7`: `00` done, `01` folder or beat out of range, `02` cannot open (bad beat header,
+file not found), `04` failed (e.g. the flash is full), `06` path or name refused. A `62` or `61` gets no status.
+
+**Listing a Sound folder.** `F0 01 28 49 ff s1 s0 F7` (folder `ff` 0-13 in the order above, start index
+`s1 << 7 | s0`) is answered `F0 01 28 4A ff t1 t0 s1 s0 k <packed names> F7`: `t` files in the folder, `k` (at most
+16) names from index `s`, each ended by a NUL, the whole one standard 7-bit packing. Ask again from `s + k` until `t`
+names are read. Names are listed in the folder's own order; a file written between two requests shifts it. A folder
+the machine cannot open answers `4F 49 04`.
+
+**One Sound file by name.** `F0 01 28 4B ff <28 bytes: the name, NUL-padded> F7` is answered with the `63` of
+`/S/<folder>/<name>`, exactly what the machine's Send Sound over MIDI sends. A name with a `/`, longer than 27
+bytes or with a byte above `7F` cannot be asked for (status `4F 4B 06`); not found: `4F 4B 02`.
+
+**Beat and Project folders.** The same listing and the same request by name work on the Beat and Project folders,
+with these folder codes (`ff`):
+
+| Code | Folder |
+|---|---|
+| `00`-`0D` | the 14 Sound folders, in the order above |
+| `10` | Beats: Factory |
+| `11`-`19` | Beats 1 to Beats 9 |
+| `1A` | the Beats root (`/B`, where the machine keeps « Init Beat ») |
+| `20` | Projects: Factory |
+| `21`-`29` | Projects 1 to Projects 9 |
+| `2A` | the Projects root (`/P`) |
+
+Any other code: `4F 49 01` / `4F 4B 01`. A listing counts files only, never the sub-folders of a root.
+`F0 01 28 4B ff <28 bytes> F7` on a Beat or Project code is answered with the `62` (a beat) or `61` (a project) of
+that file, exactly what the machine's Save / Load « send over MIDI » sends; sent back, it is stored again under the
+same path. A file the machine cannot open answers `4F 4B 02`, one it cannot read or close `4F 4B 04`, never a cut
+message. A project is long: about 120 KB, 40 s over USB.
+
+**Counts of every folder.** `F0 01 28 4D 00 F7` is answered `F0 01 28 4E 24 <36 counts> F7` (78 bytes): the number of
+files of each folder, two bytes each (`c >> 7`, `c & 0x7F`), in the code order above (`00`-`0D`, `10`-`1A`,
+`20`-`2A`); `7F 7F` = a folder the machine could not open. `24` is the number of counts. Another byte than `00`:
+`4F 4D 01`. Each count equals the `t` of a listing of that folder.
+
+**One Beat by number.** `F0 01 28 4C nn F7` (`nn` 00-0F) is answered with the `5C nn` message of a project dump;
+above `0F`: `4F 4C 01`.
+
+**Rules.** One request or file at a time: wait for its answer or status before the next. Requests are served from the
+machine's main loop; while a long answer is sent (a project) or every folder is counted, the main loop waits. The
+replies leave on the SysEx cable set in System, like the other requests. Ask for the version with `43` first: a
+machine before 1.7.1.0 answers none of these. Tried on the project's Tempest over USB with the sequencer stopped
+(test build 1.7.1.0-a); not over DIN, nor while playing.
 
 ## Full backup
 

@@ -10,7 +10,7 @@ window.Tempester.kit = (function () {
       not_connected:
         "Not connected: connect to the Tempest on the Machine page first.",
       timeout:
-        'No answer from the machine in time. Check the cable choice (System > "MIDI: Sysex IN+OUT Cable") and that the Tempest runs a Tempester OS (1.5.2.0 or later) for sound and beat requests.',
+        "No answer from the Tempest. Check the MIDI cable chosen in its System menu; sound and beat requests need its OS updated (Tempester 1.5.2.0).",
       busy: "Another operation is running (an OS update or a clock).",
       precondition: "",
       invalid: "",

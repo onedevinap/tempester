@@ -8,6 +8,39 @@ never used). Details of each patch: [docs/firmware.md](docs/firmware.md).
 
 ### [Unreleased]
 
+### [0.1.10] - 2026-11-28
+
+#### Changed
+- **The Library page in two panes**: Computer (your library) on the left, Tempest (what the machine plays now, then its
+  folders) on the right, one Sounds | Beats | Projects selector for both. The computer's folders mirror the machine's
+  (Kicks … User 4, Beats 1-9, Projects 1-9) plus Unsorted; existing sounds appear in their Sound Type, nothing moves on
+  disk. « Store → » and « ← Fetch » move the checked items between the folders open on each side, and say what they
+  will do; each list says what is also on the other side. Live replaces the Current sound, Current beat and Project
+  cards.
+- **The Library page says less, more plainly**: shorter labels, tooltips, dialogs and messages, the result first, no
+  technical words; « Computer » and « Tempest » for the two sides, « Live » for what plays now. Store and Fetch are two
+  large arrows (→ to the Tempest, ← to the computer) with their caption under them, and « same folder » works both ways
+  (Open this folder on the right / on the left).
+
+#### Added
+- **The machine's Beat and Project folders in the library** (issue #10, needs Tempester OS 1.7.1.0): list them
+  (Factory, the numbered folders and the files beside them, such as « Init Beat ») and fetch chosen beats and projects
+  into the library. The folder column shows how many files each folder of the machine holds.
+- **The machine's Sound folders in the library** (issue #10, needs Tempester OS 1.7.1.0): list one of the 14 Sound
+  folders as the machine holds it, and fetch chosen sounds into the library. With 1.7.1.0 the machine also confirms
+  a sound stored with « Store on the machine ».
+- **Tempester OS 1.7.1.0** messages: a status after a received file, a folder listing, a Sound file by name, a Beat by
+  number; a Sound file path longer than 63 bytes is refused. See
+  [docs/midi-protocol.md](docs/midi-protocol.md#files-on-the-machine).
+- **Store a sound on the machine** (issue #10): a library sound can be stored as a file in one of the machine's 14
+  Sound folders instead of replacing the selected pad's sound. The official OS stores it itself; the machine does not
+  confirm; a sound already there under the same name is replaced. Tried on the project's Tempest
+  (1.7.0.0, USB).
+- **Store a beat on the machine**, the same way, in Beats 1 to Beats 9. Open Load Beat on the machine once before:
+  until then it may refuse a beat without a word. Tried on the project's Tempest (1.7.0.0, USB).
+- **Store a project on the machine**, whole, in Projects 1 to Projects 9 (a minute or more). Tried on the project's
+  Tempest (1.7.0.0, USB): loaded back, its 16 beats were identical.
+
 ### [0.1.9] - 2026-11-26
 
 #### Fixed
@@ -267,6 +300,27 @@ First public version.
 
 Each version is built from the official Main OS 1.5.0.2 by the user; Panel and SAM are unchanged, and the Voice chips
 keep the official Voice 1.5 unless Tempester Voice (below) is installed.
+
+### [1.7.1.0] - 2026-11-28
+
+The files on the machine over SysEx (issues #6 and #10). Details and byte layouts:
+[MIDI protocol](docs/midi-protocol.md#files-on-the-machine).
+
+- n°76: after a received Sound file (`63`) or beat (`5C`), the machine answers a status message
+  (`F0 01 28 4F <63 or 5C> <code> F7`: stored, or why not); request `4C` returns one beat of the project by its
+  number, as in a project dump.
+- n°77: a Sound file sent with a path longer than 63 bytes is refused (status `06`); shorter paths are stored as before.
+- n°78, n°80: request `49` lists the files of a Sound, Beat or Project folder, 16 names at a time, with the number of
+  files in the folder (the Beats and Projects roots included).
+- n°79, n°81: request `4B` returns a Sound, Beat or Project file by its folder and name, exactly the message the
+  machine's own « send over MIDI » sends for that file; a missing file answers « not found ».
+- n°82: request `4D` returns the number of files of every one of the 36 Sound, Beat and Project folders in one message.
+- Test version 1.7.1.0-a holds the same changes with 1.7.0.0's number.
+- Proved in simulation. The test version was installed on the project's Tempest on 28 November 2026 and tried there
+  over USB with the sequencer stopped: the counts, listings of Beat, Project and Sound folders, a beat file and a
+  project file of about 123 KB fetched by name byte for byte equal to the files sent earlier, « not found » for a
+  missing name, a beat by number, the status after a stored sound, and a 70-byte path refused. Not tried: DIN, the
+  sequencer playing. 1.7.1.0 itself is not installed yet.
 
 ### [1.7.0.0] - 2026-11-21, installed
 

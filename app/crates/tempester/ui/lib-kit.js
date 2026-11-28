@@ -17,15 +17,15 @@ window.Tempester.libkit = (function () {
   const KEEP = "_";
   const S = {
     title: "Kit builder",
-    lead: "Choose a sound for each pad, then write them to the machine's current beat. Only those sounds change: the beat's events, tempo and effects, and the pads you leave empty, stay as they are. The machine's own beat is looked at first, and kept as an auto backup when the library does not hold it.",
-    search: "Search the sounds...",
-    list: "Sounds of the library",
-    none: "No sound in the library: fetch or import some first.",
-    noMatch: "No sound matches the search.",
+    lead: "Pick a sound per pad, then send them to the beat on Live. Only those pads change; the beat is backed up first if needed.",
+    search: "Search sounds...",
+    list: "Sounds on the computer",
+    none: "No sound on the computer yet.",
+    noMatch: "No match.",
     empty: "empty",
-    fill: "Fill the pads in order with the listed sounds",
-    clear: "Clear all the pads",
-    write: "Write to the machine's beat...",
+    fill: "Fill the pads with the listed sounds",
+    clear: "Clear all pads",
+    write: "Send to Live...",
     cancel: "Cancel",
     pads16: "16 pads",
     pads32: "32 pads",
@@ -181,7 +181,7 @@ window.Tempester.libkit = (function () {
         ...Array.from({ length: state.count }, (_, pad) => padTile(pad)),
       );
       els.count.textContent =
-        filled(state) + " of " + state.count + " pads have a sound.";
+        filled(state) + " of " + state.count + " pads set.";
       if (els.write) els.write.disabled = filled(state) === 0;
       for (const [n, button] of Object.entries(els.seg))
         button.setAttribute("aria-pressed", String(Number(n) === state.count));

@@ -1,0 +1,22 @@
+{
+ "format": "tempester-recipe/1",
+ "name": "Tempester n°68: CC 18 on the Remote Pad IN channel sets the musical options byte of the System settings (64 = MIDI In: Scale on, 0 = off; other values reserved, ignored)",
+ "image": "Main 1.5.0.2",
+ "input_sha256": "86aaf7ca41be60140f11dd4fed84bffed2590746dcb267d4e9947128974336be",
+ "explanation": "Entry CC 18 of the CC 12-27 jump table of [routine] ([address], was the default case [address]) goes to CCOPT (0x9d07d980-0x9d07d9af, free flash), behind the stock Remote Pad IN filter like n°58's CC 15-17. CC 18 = v: bit 6 = the new state, bits 0-2 = which option bit, bits 3-5 = 0; only bit 0 (n°67's MIDI In: Scale) is defined, so v = 64 sets it and v = 0 clears it; every other value is reserved for the next musical options and writes nothing. The other bits of the byte are kept. A change raises n°58's « changed since the last save » byte [address], so CC 17 = 127 saves the System settings (when stopped) with it. The machine page for the musical options comes with the chords (Docs/plans/os-2.0.md §2.3). Proof: tools/sim_scales.py section C.",
+ "edits": [
+  {"at": "0x9d07282c", "word": "80d9079d", "why": ".word 0x9d07d980 ; CC 12-27 jump table of [routine] (event 10), CC 18: was [address] (default case)"},
+  {"at": "0x9d07d980", "word": "bf00c830", "why": "andi t0,a2,0xbf ; CC 18. Live: a2 = value, channel already accepted (Remote Pad IN)"},
+  {"at": "0x9d07d984", "word": "08000015", "why": "bne t0,zero,0x9d07d9a8 ; not 0 or 64: reserved, ignored"},
+  {"at": "0x9d07d988", "word": "4a4a8993", "why": "lbu t1,0x4a4a(gp) ; delay slot: musical options [address]"},
+  {"at": "0x9d07d98c", "word": "82510600", "why": "srl t2,a2,0x6 ; the new state of bit 0"},
+  {"at": "0x9d07d990", "word": "fe002b31", "why": "andi t3,t1,0xfe"},
+  {"at": "0x9d07d994", "word": "25586a01", "why": "or t3,t3,t2 ; bit 0 = MIDI In: Scale, bits 1-7 kept"},
+  {"at": "0x9d07d998", "word": "03006911", "why": "beq t3,t1,0x9d07d9a8 ; unchanged: nothing to save"},
+  {"at": "0x9d07d99c", "word": "01000c24", "why": "li t4,0x1 ; delay slot"},
+  {"at": "0x9d07d9a0", "word": "4a4a8ba3", "why": "sb t3,0x4a4a(gp)"},
+  {"at": "0x9d07d9a4", "word": "31838ca3", "why": "sb t4,-0x7ccf(gp) ; n°58's [address] = changed since the last save (CC 17 = 127 saves the System settings)"},
+  {"at": "0x9d07d9a8", "j": "0x9d01fc8c", "why": "j [address] ; the default case, as before for CC 18: \"b [address] / clear a1\" (return 0)"},
+  {"at": "0x9d07d9ac", "word": "00000000", "why": "nop"}
+ ]
+}

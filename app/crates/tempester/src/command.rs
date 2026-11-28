@@ -219,6 +219,8 @@ pub enum Command {
     ReceiveProject,
     /// Asks the machine for the project (`42`, Tempester 1.6.1.0 or later), then receives it like `ReceiveProject`.
     FetchProject,
+    /// Asks the machine which project it plays (request `42`), without saving it.
+    AskProject,
     /// Stops listening for a project.
     ProjectCancel,
     /// Fake MIDI only: the scripted machine plays its menu's Send Project.
@@ -315,6 +317,7 @@ impl Args<'_> {
             | "fake_debug_send"
             | "receive_project"
             | "fetch_project"
+            | "ask_project"
             | "project_cancel"
             | "fake_project_send"
             | "fake_project_send_partial"
@@ -385,6 +388,7 @@ impl Args<'_> {
             "fake_debug_send" => Command::FakeDebugSend,
             "receive_project" => Command::ReceiveProject,
             "fetch_project" => Command::FetchProject,
+            "ask_project" => Command::AskProject,
             "project_cancel" => Command::ProjectCancel,
             "fake_project_send" => Command::FakeProjectSend,
             "fake_project_send_partial" => Command::FakeProjectSendPartial,

@@ -72,6 +72,11 @@ window.Tempester.icons = (function () {
     latest: '<path d="M12 4v13"/><path d="m6.5 12 5.5 5.5 5.5-5.5"/><path d="M5 21h14"/>',
     "arrow-in": '<path d="M20 12H5"/><path d="m10 6.5-5.5 5.5 5.5 5.5"/>',
     "arrow-out": '<path d="M4 12h15"/><path d="m14 6.5 5.5 5.5-5.5 5.5"/>',
+    /* A folder and the side it opens on (the Library page's « same folder » buttons). */
+    "same-right":
+      '<path d="M2.5 8A1.5 1.5 0 0 1 4 6.5h3.2l1.6 2H12A1.5 1.5 0 0 1 13.5 10v6A1.5 1.5 0 0 1 12 17.5H4A1.5 1.5 0 0 1 2.5 16z"/><path d="M15.5 12h6"/><path d="m18.5 9 3 3-3 3"/>',
+    "same-left":
+      '<path d="M10.5 8A1.5 1.5 0 0 1 12 6.5h3.2l1.6 2H20A1.5 1.5 0 0 1 21.5 10v6a1.5 1.5 0 0 1-1.5 1.5h-8a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M8.5 12h-6"/><path d="m5.5 9-3 3 3 3"/>',
     export:
       '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M8.5 15h7"/><path d="m13 12 3 3-3 3"/>',
     kit: '<rect x="3" y="3" width="3.6" height="3.6" rx=".8"/><rect x="8.1" y="3" width="3.6" height="3.6" rx=".8"/><rect x="13.2" y="3" width="3.6" height="3.6" rx=".8"/><rect x="18.3" y="3" width="3.6" height="3.6" rx=".8"/><rect x="3" y="8.1" width="3.6" height="3.6" rx=".8"/><rect x="8.1" y="8.1" width="3.6" height="3.6" rx=".8"/><rect x="13.2" y="8.1" width="3.6" height="3.6" rx=".8"/><rect x="18.3" y="8.1" width="3.6" height="3.6" rx=".8"/><rect x="3" y="13.2" width="3.6" height="3.6" rx=".8"/><rect x="8.1" y="13.2" width="3.6" height="3.6" rx=".8"/><rect x="13.2" y="13.2" width="3.6" height="3.6" rx=".8"/><rect x="18.3" y="13.2" width="3.6" height="3.6" rx=".8"/><rect x="3" y="18.3" width="3.6" height="3.6" rx=".8"/><rect x="8.1" y="18.3" width="3.6" height="3.6" rx=".8"/><rect x="13.2" y="18.3" width="3.6" height="3.6" rx=".8"/><rect x="18.3" y="18.3" width="3.6" height="3.6" rx=".8"/>',

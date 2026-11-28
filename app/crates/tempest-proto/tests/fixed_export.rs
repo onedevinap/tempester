@@ -6,7 +6,7 @@
 //! then 4 projects `5E` alone with 1 to 4 Play Lists (k = 3, 6, 2, 5).
 //! Both exports must read to the same values, and the 1.6.1.2 one must already be what the app writes back (the
 //! standard layout): its messages equal the app's re-encoding byte for byte.
-//! The exports are built from the author's DSI image and stay out of the repository: `tools/verify.sh --long` makes
+//! The exports are built from the author's DSI image and stay out of the repository: `tools/verify.sh --archive` makes
 //! them and runs `TEMPESTER_FIXED_EXPORT=<1.6.1.2 file> TEMPESTER_STOCK_EXPORT=<1.6.1.0 file>
 //! cargo test --test fixed_export -- --ignored` through `tools/test_app.sh`.
 

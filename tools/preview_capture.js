@@ -124,7 +124,7 @@ async function run(engineName, launcher, options) {
   await page.fill("#lib-search", "Kick 100 v1");
   await page.click(".lib-row:nth-child(1)");
   await page.waitForTimeout(150);
-  await page.click('[aria-label="Compare with the current version"] >> nth=0');
+  await page.click('[aria-label="Compare with now"] >> nth=0');
   await page.waitForTimeout(150);
   await shot("4-details-history");
   await page.fill("#lib-search", "");
@@ -136,7 +136,7 @@ async function run(engineName, launcher, options) {
   await shot("5-multi-select");
 
   // the review of a project
-  await page.click('[aria-label="Fetch the project from the machine"]');
+  await page.evaluate(() => window.Tempester.bridge.send("fetch_project"));
   await page.waitForSelector("dialog[open]");
   await page.click('[aria-label^="Show the"] >> nth=2');
   await page.waitForTimeout(100);
@@ -144,9 +144,8 @@ async function run(engineName, launcher, options) {
   await page.click('dialog[open] button[value="cancel"]');
 
   // what a send would replace
-  await page.click(
-    '.lib-row:nth-child(5) [aria-label="Send to the machine..."]',
-  );
+  await page.click(".lib-row:nth-child(5)");
+  await page.click('[aria-label="Send to Live..."]');
   await page.waitForSelector("dialog[open]");
   await shot("7-send");
   await page.click('dialog[open] button[value="cancel"]');

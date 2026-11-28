@@ -127,6 +127,7 @@ impl Machine {
         match command {
             Command::ReceiveProject => self.guard("receive_project", |m| m.listen_project(false)),
             Command::FetchProject => self.guard("fetch_project", |m| m.listen_project(true)),
+            Command::AskProject => self.guard("ask_project", |m| m.ask_project()),
             Command::ProjectCancel => self.cancel_project(),
             Command::FakeProjectDefect(on) => {
                 self.connector.set_fake_project_defect(on);
@@ -348,8 +349,8 @@ impl Machine {
     }
 }
 
-const NO_ANSWER: &str = "The machine did not answer. Check that it runs Tempester 1.6.1.0 or later and that the Remote/MIDI cable in System is set to USB. Otherwise click \"Wait for Send Project from the machine's menu\", then choose Send Project in the machine's menu.";
-const NOTHING_HEARD: &str = "Nothing heard in 2 minutes. On the machine, open the menu and choose Send Project, and check that the MIDI cable set in System is the one this app uses.";
+const NO_ANSWER: &str = "The Tempest did not answer. Update its OS (Tempester 1.6.1.0) and set Remote/MIDI to USB in System, or press Wait and choose Send Project in its menu.";
+const NOTHING_HEARD: &str = "Nothing heard in 2 minutes. Choose Send Project in the Tempest's menu, on the MIDI cable set in System.";
 
 #[cfg(test)]
 use crate::library::AS_RECEIVED;

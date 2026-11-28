@@ -85,6 +85,7 @@ pub(super) fn new_item(
         capture: None,
         beats: facts.beats,
         facets: facts.facets.clone(),
+        machine_folder: None,
         slot: false,
     }
 }

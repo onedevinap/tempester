@@ -10,22 +10,11 @@ window.Tempester.libmodel = (function () {
      Rust checks again and has the last word. Returns the reason, or null when the name is fine. */
   function nameRefusal(name) {
     if (!name || !name.trim()) return "the name is empty";
-    if (name !== name.trim())
-      return "the name starts or ends with a space (the machine pads names with spaces itself)";
+    if (name !== name.trim()) return "no space at the start or the end";
     for (const c of name)
-      if (c < " " || c > "~")
-        return (
-          '"' +
-          c +
-          '" is not allowed: only the printable ASCII characters (space to ~) fit in a machine name'
-        );
+      if (c < " " || c > "~") return '"' + c + '" is not allowed on the Tempest';
     if (name.length > NAME_MAX)
-      return (
-        "the name has " +
-        name.length +
-        " characters, the machine keeps " +
-        NAME_MAX
-      );
+      return "the name has " + name.length + " characters, the Tempest keeps " + NAME_MAX;
     return null;
   }
 

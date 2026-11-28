@@ -5,20 +5,10 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { ALL } = require("./library-files.js");
 
 const [uiDir, scratch] = process.argv.slice(2);
-const FILES = [
-  "bridge.js",
-  "icons.js",
-  "kit.js",
-  "project-ui.js",
-  "lib-model.js",
-  "lib-dialogs.js",
-  "lib-flow.js",
-  "lib-kit.js",
-  "lib-browser.js",
-  "page-library.js",
-];
+const FILES = ALL;
 
 const variants = {
   "a pad out of the 16 in use is assigned": [
@@ -67,19 +57,19 @@ const variants = {
     "",
   ],
   "export of the fetched beat removed": [
-    "page-library.js",
+    "lib-live.js",
     'bridge.send("lib_export_midi", "")',
     'bridge.send("x", "")',
   ],
   "export button enabled before a beat is fetched": [
-    "page-library.js",
-    "if (els.export) els.export.disabled = !fetched;",
+    "lib-live.js",
+    "if (els.export) els.export.disabled = !state.fetched;",
     "",
   ],
   "kit builder usable without a machine": [
     "lib-browser.js",
-    "els.kitButton.disabled = !session.connected;",
-    "",
+    "(els.kitButton.disabled = !session.connected)",
+    "(els.kitButton.disabled = false)",
   ],
 };
 

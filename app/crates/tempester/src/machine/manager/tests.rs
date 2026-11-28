@@ -141,7 +141,7 @@ fn test_send_apply_when_the_machines_sound_is_unknown_returns_an_auto_backup_the
     assert_eq!(text(&plan, "status"), "unknown");
     let said = lines(&plan);
     assert!(
-        said.contains("NOT in your library") && said.contains("auto backup"),
+        said.contains("NOT on the computer") && said.contains("backed up first"),
         "{said}"
     );
     assert!(
@@ -176,7 +176,7 @@ fn test_send_apply_when_the_machines_sound_is_unknown_returns_an_auto_backup_the
         .find(|e| e.name == "lib_done")
         .expect("a message");
     assert!(
-        lines(&done).contains("saved as an auto backup first"),
+        lines(&done).contains("is backed up first"),
         "{}",
         lines(&done)
     );
@@ -350,7 +350,7 @@ fn test_save_sound_when_the_same_sound_is_saved_twice_returns_a_review_and_no_se
         .find(|e| e.name == "lib_done")
         .expect("message");
     assert!(
-        lines(&done).contains("already in the library as \"Fake Kick\""),
+        lines(&done).contains("already on the computer as \"Fake Kick\""),
         "{}",
         lines(&done)
     );

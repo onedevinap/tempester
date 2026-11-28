@@ -1,0 +1,216 @@
+/* The Tempest pane of the Library page, built like the Computer pane: a header with a search box, a folder column
+   (first « Live », what the machine plays now; then its folders, kept after power-off), and the files of the open
+   folder with check boxes and a mark saying whether each one is also in the library. Opening a folder lists it
+   (lib-machine.js). The folder column shows how many files each folder holds, from one request for all of them
+   (Tempester 1.7.1.0), asked when the pane is shown and when the kind changes. Live shows the machine's current item
+   and its tools (lib-live.js). The kind is the page's; Live stays open when it changes. Loaded after lib-live.js. */
+"use strict";
+window.Tempester = window.Tempester || {};
+window.Tempester.libtempest = (function () {
+  const { el } = window.Tempester.kit;
+  const kit = window.Tempester.kit;
+  const F = window.Tempester.libfolders;
+  const moves = window.Tempester.libmoves;
+  const machine = window.Tempester.libmachine;
+
+  const S = {
+    title: "Tempest",
+    subtitle: "Live and its folders",
+    liveHead: "Playing now",
+    liveTitle: "Live: what plays now",
+    foldersHead: "Folders",
+    foldersHow: "Kept after power-off",
+    current: { sounds: "Current sound", beats: "Current beat", projects: "Current project" },
+    notAsked: "unknown",
+    notAskedHow: "« Ask the Tempest » below names it.",
+    cannot: "can't fetch",
+    cannotHow: "Its name has a character the Tempest can't send.",
+  };
+
+  /* `libraryItems(kind)`: the Computer pane's items, for the « On the computer » marks. */
+  function create(libraryItems) {
+    const state = { kind: "sounds", folder: F.LIVE, checked: [], query: "" };
+    const els = {};
+    const listeners = [];
+    let live = null;
+    const told = () => listeners.forEach((fn) => fn());
+    const current = () => machine.listing(state.kind, state.folder);
+
+    function open(folder) {
+      state.folder = folder;
+      state.checked = [];
+      if (folder !== F.LIVE && kit.session.connected) machine.request(state.kind, folder);
+      render();
+    }
+
+    function askCounts() {
+      if (kit.session.connected) machine.askCounts();
+    }
+
+    /* The pane comes into view: the counts of every folder, and the open folder listed again. */
+    function show() {
+      askCounts();
+      open(state.folder);
+    }
+
+    /* Live stays open; another folder follows the kind (the same name when it has one, else its first folder). */
+    function setKind(kind) {
+      const was = state.folder;
+      state.kind = kind;
+      askCounts();
+      if (was === F.LIVE) {
+        state.checked = [];
+        render();
+      } else open(F.tempestFolders(kind).includes(was) ? was : F.MACHINE[kind][0]);
+    }
+
+    function folderButton(name, count) {
+      return el(
+        "button",
+        { type: "button", class: "lib-folder", "aria-current": String(name === state.folder), onclick: () => open(name) },
+        el("span", { class: "lib-folder-name" }, name),
+        el("span", { class: "lib-folder-count" }, count),
+      );
+    }
+
+    function renderFolders() {
+      els.folders.replaceChildren(
+        el("span", { class: "lib-folder-head" }, S.liveHead),
+        folderButton(F.LIVE, ""),
+        el("span", { class: "lib-folder-head", title: S.foldersHow }, S.foldersHead),
+        ...F.tempestFolders(state.kind).map((name) => folderButton(name, machine.countText(state.kind, name))),
+      );
+    }
+
+    function row(name, mark, box) {
+      return el(
+        "label",
+        { class: "row-item lib-row tempest" + (box.checked ? " active" : "") },
+        el("span", { class: "col-check" }, box),
+        el("span", { class: "col-name" + (box.disabled && !box.checked ? " mid" : ""), title: name }, name),
+        el("span", { class: "col-mark" + (mark.on ? " on" : " mid"), title: mark.how }, mark.mark),
+      );
+    }
+
+    function liveRow() {
+      const known = machine.live[state.kind];
+      const box = el("input", { type: "checkbox", "aria-label": "Live's item: Fetch takes it" });
+      box.disabled = true;
+      box.checked = true;
+      const name = known ? known.name || "(unnamed)" : S.current[state.kind];
+      const mark = known
+        ? moves.inLibrary(known, libraryItems(state.kind))
+        : { mark: S.notAsked, how: S.notAskedHow, on: false };
+      return row(name, mark, box);
+    }
+
+    function listingRow(entry, i) {
+      const box = el("input", { type: "checkbox", "aria-label": "Check " + entry.name });
+      box.disabled = !entry.requestable;
+      box.checked = !!state.checked[i];
+      box.addEventListener("change", () => {
+        state.checked[i] = box.checked;
+        told();
+      });
+      const mark = entry.requestable
+        ? moves.inLibrary(entry, libraryItems(state.kind))
+        : { mark: S.cannot, how: S.cannotHow, on: false };
+      return row(entry.name, mark, box);
+    }
+
+    /* The line in place of the files, or "" when there are files to show. */
+    function note(l, rows) {
+      if (state.folder === F.LIVE) return "";
+      if (l === "waiting") return "Reading " + state.folder + "...";
+      if (!l) return kit.session.connected ? "Not read. The journal below says why." : "Connect the Tempest to see this folder.";
+      if (!l.names.length) return "This folder is empty.";
+      return rows.length ? "" : "No match.";
+    }
+
+    function renderList() {
+      const l = current();
+      const query = state.query.trim().toLowerCase();
+      const rows =
+        state.folder === F.LIVE
+          ? [liveRow()]
+          : l && l !== "waiting"
+            ? l.names.map(listingRow).filter((r, i) => !query || l.names[i].name.toLowerCase().includes(query))
+            : [];
+      els.list.replaceChildren(...rows);
+      const text = note(l, rows);
+      els.note.textContent = text;
+      els.note.hidden = !text;
+      els.folderTitle.textContent = state.folder === F.LIVE ? S.liveTitle : state.folder;
+    }
+
+    function renderLive() {
+      for (const [kind, node] of Object.entries(live)) node.hidden = !(state.folder === F.LIVE && kind === state.kind);
+    }
+
+    function render() {
+      renderFolders();
+      renderList();
+      renderLive();
+      told();
+    }
+
+    function buildHead() {
+      const search = el("input", { type: "text", class: "lib-search", placeholder: "Search...", "aria-label": "Search the Tempest" });
+      search.addEventListener("input", () => {
+        state.query = search.value;
+        renderList();
+      });
+      return el(
+        "div",
+        { class: "lib-pane-head" },
+        el("h2", {}, S.title),
+        el("span", { class: "lib-pane-sub" }, S.subtitle),
+        el("span", { class: "grow" }),
+        search,
+      );
+    }
+
+    function build() {
+      live = window.Tempester.liblive.create();
+      els.folders = el("nav", { class: "lib-folders", "aria-label": "Tempest folders" });
+      els.folderTitle = el("span", {});
+      els.list = el("div", { class: "lib-list dense tempest", "aria-label": "Files on the Tempest" });
+      els.note = el("p", { class: "lib-empty mid", hidden: true });
+      const main = el(
+        "div",
+        { class: "lib-pane-main" },
+        el("div", { class: "lib-listwrap" }, el("div", { class: "lib-head tempest" }, el("span", {}), els.folderTitle, el("span", {}, "On the computer")), els.list, els.note),
+        el("div", { class: "lib-live" }, ...Object.values(live)),
+      );
+      machine.onChange(render);
+      kit.onSession(() => renderList());
+      render();
+      return el("section", { class: "lib-pane tempest", "aria-label": S.title }, buildHead(), el("div", { class: "lib-pane-body" }, els.folders, main));
+    }
+
+    /* The names checked in the open folder, as many as can be fetched. */
+    function checkedCount() {
+      const l = current();
+      if (!l || l === "waiting") return 0;
+      return l.names.filter((n, i) => n.requestable && state.checked[i]).length;
+    }
+
+    return {
+      build,
+      state,
+      open,
+      show,
+      setKind,
+      refresh: render,
+      folder: () => state.folder,
+      checkedCount,
+      fetchArgs: () => {
+        const l = current();
+        return l && l !== "waiting" ? machine.fetchArgs(l, state.checked) : null;
+      },
+      onChange: (fn) => listeners.push(fn),
+    };
+  }
+
+  return { create };
+})();

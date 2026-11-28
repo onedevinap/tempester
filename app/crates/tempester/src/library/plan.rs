@@ -37,6 +37,8 @@ pub struct Candidate {
     pub capture: Option<Vec<u8>>,
     /// How the summary names it (`03 Fake beat 03`).
     pub label: String,
+    /// The machine folder the user fetched it into (`library::machine_folder`); `None` leaves it unfiled.
+    pub machine_folder: Option<String>,
 }
 
 /// An item already in the library (or earlier in the same batch) that a candidate matches.
@@ -171,6 +173,7 @@ struct Replace {
     date: i64,
     source: String,
     fetched: bool,
+    machine_folder: Option<String>,
     version: Version,
 }
 
@@ -248,10 +251,9 @@ impl Library {
                 changes.push(Change::Add(Box::new(item)));
             }
             Verdict::New => {
-                outcome.lines.push(format!(
-                    "Skipped {} ({kind}): new, not saved as you chose.",
-                    c.label
-                ));
+                outcome
+                    .lines
+                    .push(format!("{} ({kind}): skipped, as you chose.", c.label));
                 outcome.skipped += 1;
             }
             Verdict::Identical(_) if policy.identical == OnIdentical::KeepCopy => {
@@ -284,7 +286,7 @@ impl Library {
                 }
                 OnModified::Skip => {
                     outcome.lines.push(format!(
-                        "Skipped {} ({kind}): a modified version of \"{}\" ({}), kept as it is as you chose; the library still holds the version of {}.",
+                        "{} ({kind}): skipped, as you chose; \"{}\" ({}) keeps its version of {}.",
                         c.label,
                         e.name,
                         e.path,
@@ -319,13 +321,12 @@ impl Library {
         item.modified = c.date;
         item.fetched = c.fetched.then_some(c.date);
         item.capture = capture.map(|name| relative(&c.folder, &name));
+        item.machine_folder.clone_from(&c.machine_folder);
         let line = format!(
-            "{} {} as {}/{} ({}). To undo: select it in the list and delete it (it goes to the trash).",
-            capitalise(how),
+            "{}: {how} as {}/{}. To undo: move it to the trash.",
             c.label,
             kind_name(kind),
-            path,
-            date_text(c.date)
+            path
         );
         Ok((item, line))
     }
@@ -353,12 +354,12 @@ impl Library {
             "OLDER"
         };
         let warning = if c.date < item.modified {
-            " WARNING: the version that replaced it is OLDER than the one it replaced."
+            " WARNING: the new version is OLDER."
         } else {
             ""
         };
         let line = format!(
-            "Updated {}/{} (\"{}\"): the new version ({}) is {newer} than the previous one ({}), which is kept in its history. To undo: open its History and restore that version.{warning}",
+            "Updated {}/{} (\"{}\"): {} is {newer} than {}, which stays in its history. To undo: restore it from History.{warning}",
             kind_name(item.kind),
             item.path,
             item.name,
@@ -373,6 +374,7 @@ impl Library {
             date: c.date,
             source: c.source.clone(),
             fetched: c.fetched,
+            machine_folder: c.machine_folder.clone(),
             version,
         };
         Ok((replace, line))
@@ -393,33 +395,25 @@ fn replace_in(item: &mut Item, r: &Replace) {
     if r.fetched {
         item.fetched = Some(r.date);
     }
+    if r.machine_folder.is_some() {
+        item.machine_folder.clone_from(&r.machine_folder);
+    }
     item.history.push(r.version.clone());
 }
 
 fn identical_line(c: &Candidate, e: &Existing) -> String {
     let kind = kind_name(c.facts.kind);
     if e.in_batch {
-        format!(
-            "Skipped {}: identical to {} earlier in the same batch.",
-            c.label, e.name
-        )
+        format!("{}: skipped, same as {} above.", c.label, e.name)
     } else {
         format!(
-            "Skipped {} ({kind}): already in the library as \"{}\" ({kind}/{}, {}); nothing was written.",
+            "{} ({kind}): skipped, already on the computer as \"{}\" ({kind}/{}, {}).",
             c.label,
             e.name,
             e.path,
             date_text(e.modified)
         )
     }
-}
-
-fn capitalise(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
 }
 
 /// Writes `bytes` as `<stem>.syx` in `dir`, and the capture as `<stem> (as received).syx`, with the same ` (n)`

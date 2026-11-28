@@ -6,7 +6,7 @@ use std::fs;
 
 use tempest_proto::beat;
 use tempest_proto::beat_sequence::{read_sequence, BeatSequence};
-use tempest_proto::midi_file::{self, Export, PPQN};
+use tempest_proto::midi_file::{self, Export};
 
 use super::manager::done_event;
 use super::Machine;
@@ -40,9 +40,10 @@ impl Machine {
     /// Writes the beat `id` (empty: the one fetched from the machine) as a `.mid` file and reports it.
     pub(super) fn export_midi(&mut self, id: &str) -> Result<(), AppError> {
         let (name, message) = if id.is_empty() {
-            let fetched = self.fetched_beat.as_ref().ok_or(AppError::Precondition(
-                "fetch the beat from the machine first",
-            ))?;
+            let fetched = self
+                .fetched_beat
+                .as_ref()
+                .ok_or(AppError::Precondition("ask the Tempest for its beat first"))?;
             (fetched.summary.name.clone(), fetched.message.clone())
         } else {
             let (item, bytes) = self.item_bytes(Kind::Beats, id)?;
@@ -58,23 +59,22 @@ impl Machine {
         };
         let dir = self.storage.folder(Folder::Exports)?;
         let path = self.storage.save_in(&dir, stem, "mid", &export.bytes)?;
-        let mut lines = vec![format!("Wrote {}.", path.display())];
+        let mut lines = vec![format!("Exported to {}.", path.display())];
         lines.extend(describe(&sequence, &export));
-        self.emit(done_event("Export as MIDI file", &lines));
+        self.emit(done_event("MIDI export", &lines));
         Ok(())
     }
 }
 
 fn describe(sequence: &BeatSequence, export: &Export) -> Vec<String> {
     let mut lines = vec![format!(
-        "{} notes on {} pad tracks (each pad on its note in the pad note table of the Machine page, channel 10), {PPQN} PPQN, {:.1} BPM, {}/{} for {} measure(s); swing ({} ticks) and Time Shift are in the note positions.",
+        "{} notes on {} pad tracks (channel 10, the pad notes of the Machine page), {:.1} BPM, {}/{} for {} measure(s), swing included.",
         export.notes,
         export.tracks - 1,
         f64::from(sequence.tempo_tenths) / 10.0,
         sequence.beats_per_measure,
         denominator_text(sequence),
         sequence.measures,
-        sequence.swing,
     )];
     let left_out = [
         (export.silent, "silent (velocity or duration 0)"),

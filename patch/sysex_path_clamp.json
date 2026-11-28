@@ -1,0 +1,18 @@
+{
+ "format": "tempester-recipe/1",
+ "name": "Tempester n°77: a received Sound file (63) with a path longer than 63 bytes is refused",
+ "image": "Main 1.5.0.2",
+ "input_sha256": "86aaf7ca41be60140f11dd4fed84bffed2590746dcb267d4e9947128974336be",
+ "explanation": "The stock receiver of F0 01 28 63 <len> <path + Sound> F7 (a Sound file stored in flash) takes len (0-127, the raw byte after 63) without checking it against its 64-byte path buffer. Now a length of 64 or more is refused before any path byte is read: the message is handled as one with an empty path, nothing is opened, written or copied, and the receiver gives its empty-path result (with n°76 the machine answers F0 01 28 4F 63 06 F7). A path of 1-63 bytes is stored as before; the buffer's last byte is set to 0 first, so a path sent without its final 0 still ends inside the buffer (and inside the 64-byte copy the machine keeps of it). No RAM. Proof: tools/sim_files_sysex.py. Docs/analyses/study-indexed-sysex.md §4.4.",
+ "commands": {
+  "F0 01 28 63 <len> <packed path + 128 bytes> F7": "stock Sound file store; len 64-127 now refused as an empty path (nothing stored), len 1-63 as before"
+ },
+ "edits": [
+  {"at": "0x9d0411b8", "jal": "0x9d07c1c8", "why": "jal 0x9d07c1c8 ; was \"sw v0,0x14(s8)\", the length store, now in the delay slot below"},
+  {"at": "0x9d0411bc", "copy": "0x9d0411b8", "why": "delay slot: the length stored as before (was \"lw v0,0x14(s8)\": v0 already holds that length)"},
+  {"at": "0x9d07c1c8", "word": "4000482c", "why": "sltiu t0,v0,0x40 ; a path of at most 63 bytes and its NUL fit the 64-byte buffer"},
+  {"at": "0x9d07c1cc", "word": "0a100800", "why": "movz v0,zero,t0 ; 64 or more: length 0 for the receiver's next test, its empty-path exit (result 1), nothing read"},
+  {"at": "0x9d07c1d0", "word": "0800e003", "why": "jr ra ; back to the receiver's length test (\"bnez v0\"), v0 = the length or 0"},
+  {"at": "0x9d07c1d4", "word": "df00c0a3", "why": "sb zero,0xdf(s8) ; delay slot: byte 63 of the path buffer = NUL, the path ends inside the buffer"}
+ ]
+}

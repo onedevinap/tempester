@@ -6,19 +6,9 @@
 "use strict";
 const assert = require("assert");
 const { all, textOf, load, tick, press } = require("./fake-dom.js");
+const { SCRIPTS } = require("./library-files.js");
 
-const FILES = [
-  "bridge.js",
-  "icons.js",
-  "kit.js",
-  "project-ui.js",
-  "lib-model.js",
-  "lib-dialogs.js",
-  "lib-flow.js",
-  "lib-kit.js",
-  "lib-browser.js",
-  "page-library.js",
-];
+const FILES = SCRIPTS;
 
 const sound = (n, type) => ({
   id: "s" + n,
@@ -165,11 +155,14 @@ async function checkDialog(env) {
 
 async function checkExport(env) {
   const root = env.roots.library;
-  const exportButton = "Export the fetched beat as a MIDI file (one track per pad)";
+  const exportButton = "Export Live's beat as MIDI";
   assert.ok(
     all(root).some((n) => n.attrs["aria-label"] === exportButton && n.disabled),
-    "the export button of the beat card starts disabled",
+    "the export button of Live's beat strip starts disabled",
   );
+  all(root)
+    .find((n) => n.tagName === "BUTTON" && textOf(n).startsWith("Beats ("))
+    .click();
   env.receive({
     event: "beat",
     name: "Groove",
@@ -188,6 +181,8 @@ async function checkExport(env) {
   assert.ok(kitButton && kitButton.disabled, "the kit builder needs a connection");
   env.kit.updateSession({ connected: true });
   assert.ok(!kitButton.disabled, "and is enabled once connected");
+  env.kit.updateSession({ connected: false });
+  assert.ok(kitButton.disabled, "and disabled again when the machine goes away");
 }
 
 (async () => {

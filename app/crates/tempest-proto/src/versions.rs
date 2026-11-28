@@ -92,6 +92,21 @@ pub fn find_version(version: &str) -> Option<&'static Version> {
     versions().iter().find(|v| v.version == version)
 }
 
+/// The release the 2.x line is built on (`refs/adr/003-os-2-line.md`): a 2.x version differs from it only by the words
+/// of its own new recipes and by its version digits (`tools/line_diff.py`, `tools/verify.sh` step 2b).
+pub const LINE_2_BASE: &str = "1.6.9.0";
+
+/// The release a Main version is built on when this app's table does not list the version itself: `LINE_2_BASE` for
+/// a well-formed 2.x number (a `dev` build, or a release newer than this app), `None` for any other number. The
+/// version has at least everything its base has; its image is not the base's, so a dump is never compared with it.
+pub fn line_base(version: &str) -> Option<&'static Version> {
+    let numbers: Option<Vec<u32>> = version.split('.').map(|part| part.parse().ok()).collect();
+    match numbers.as_deref() {
+        Some([2, _, _, _]) => find_version(LINE_2_BASE),
+        _ => None,
+    }
+}
+
 /// The version whose `.syx` file has this SHA-256 (lowercase hex).
 pub fn find_by_syx_sha256(sha256: &str) -> Option<&'static Version> {
     versions().iter().find(|v| v.sha256_syx == sha256)
@@ -552,18 +567,31 @@ mod tests {
     #[test]
     fn test_versions_when_generated_returns_all_manifests_with_unique_numbers() {
         let manifests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../versions");
-        let expected = std::fs::read_dir(manifests)
+        // A `dev` build (the open 2.x line before its first feature) is built by the verifier, never offered here.
+        let (dev, offered): (Vec<_>, Vec<_>) = std::fs::read_dir(manifests)
             .map(|dir| {
                 dir.filter_map(Result::ok)
-                    .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-                    .count()
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().is_some_and(|x| x == "json"))
+                    .collect::<Vec<_>>()
             })
-            .unwrap_or(0);
+            .unwrap_or_default()
+            .into_iter()
+            .partition(|p| {
+                std::fs::read_to_string(p).is_ok_and(|text| text.contains("\"kind\": \"dev\""))
+            });
 
         let list = versions();
 
-        assert!(expected > 0);
-        assert_eq!(list.len(), expected);
+        assert!(!offered.is_empty());
+        assert_eq!(list.len(), offered.len());
+        for path in dev {
+            let number = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+            assert!(
+                number.as_deref().and_then(find_version).is_none(),
+                "{number:?} is a dev build"
+            );
+        }
         assert!(find_version("1.5.5.0").is_some());
         assert!(find_version("9.9.9.9").is_none());
         for (i, v) in list.iter().enumerate() {
@@ -797,5 +825,27 @@ mod tests {
             assert_eq!(by_image, Some(v.version));
         }
         assert!(find_by_syx_sha256(&"0".repeat(64)).is_none());
+    }
+
+    #[test]
+    fn test_line_base_when_a_2_x_number_returns_1_6_9_0_and_any_other_number_none() {
+        let base = find_version(LINE_2_BASE).map(|v| v.version);
+        assert_eq!(base, Some("1.6.9.0"), "the base is a release of the table");
+        for number in ["2.0.0.0", "2.13.0.7", "2.0.0.16383"] {
+            assert_eq!(line_base(number).map(|v| v.version), base, "{number}");
+        }
+        for number in [
+            "1.6.9.0",
+            "1.7.0.0",
+            "3.0.0.0",
+            "0.2.0.0",
+            "2.0.0",
+            "2.0.0.0.0",
+            "2.x.0.0",
+            "",
+            "12.0.0.0",
+        ] {
+            assert!(line_base(number).is_none(), "{number}");
+        }
     }
 }
