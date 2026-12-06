@@ -1,6 +1,7 @@
 /* The kit builder (lib-kit.js) and the export buttons of the Library, on the fake DOM (run by tools/test_app.sh):
    `node lib-kit.test.js <ui folder>`. The decisions (what goes on which pad, the 32 entries Rust takes), the dialog
-   (select then click, drag and drop, 16 or 32 pads, Cancel sends nothing) and the two-step flow with Rust (check,
+   (select then click, drag and drop, 16 or 32 pads, Cancel sends nothing; the category, tag and favourites filters
+   narrow the list and what Fill takes) and the two-step flow with Rust (check,
    then apply with the token the check returned, never when the plan is declined). lib-kit-counter-proof.js runs these
    checks on copies with one behaviour broken: they must fail there. */
 "use strict";
@@ -61,6 +62,67 @@ function checkModel(libkit) {
     [],
     "an auto backup slot is not a sound to pick",
   );
+}
+
+/* A library as the Library page holds it: Sound Types, a sound fetched from a machine folder, tags, a favourite. */
+const lib = (n, extra) => Object.assign(sound(n), { kind: "sounds", tags: [] }, extra);
+const TAGGED = [
+  lib(1, { tags: ["deep"], favourite: true }),
+  lib(2, { sound_type: "Snares", tags: ["live", "deep"] }),
+  lib(3, { machine_folder: "User 1" }),
+  lib(4, { sound_type: "" }),
+  lib(5, { sound_type: "Bass", tags: ["hidden"], slot: true }),
+];
+
+function checkFilters(libkit) {
+  const ids = (filters, query) => libkit.matching(TAGGED, query || "", filters).map((s) => s.id);
+  assert.deepStrictEqual(ids({}), ["s1", "s2", "s3", "s4"], "no filter: every sound");
+  assert.deepStrictEqual(ids({ category: "Kicks" }), ["s1"], "a category: the Library's folder, not the Sound Type alone");
+  assert.deepStrictEqual(ids({ category: "User 1" }), ["s3"], "the machine folder a sound was fetched from");
+  assert.deepStrictEqual(ids({ category: "Unsorted" }), ["s4"]);
+  assert.deepStrictEqual(ids({ tag: "deep" }), ["s1", "s2"]);
+  assert.deepStrictEqual(ids({ tag: "deep", category: "Snares" }), ["s2"], "filters add up");
+  assert.deepStrictEqual(ids({ favourites: true }), ["s1"]);
+  assert.deepStrictEqual(ids({}, "live"), ["s2"], "the search reads the tags");
+  assert.deepStrictEqual(ids({ tag: "deep" }, "sound 1"), ["s1"], "search and filter together");
+  assert.strictEqual(
+    JSON.stringify(libkit.facets(TAGGED)),
+    JSON.stringify({ categories: ["Kicks", "Snares", "User 1", "Unsorted"], tags: ["deep", "live"] }),
+    "the menus: categories in the Library's order, tags in use, never from an auto backup",
+  );
+}
+
+async function checkFilterDialog(env) {
+  const libkit = env.window.Tempester.libkit;
+  const names = (root) => byClass(root, "kit-sound").map((n) => textOf(n.children[0]));
+  const menu = (root, label) => all(root).find((n) => n.tagName === "SELECT" && n.attrs["aria-label"] === label);
+  const choose = (select, value) => ((select.value = value), select.fire("change"));
+  const start = env.sent.length;
+  playUser(env, (root) => {
+    assert.deepStrictEqual(
+      menu(root, "Category").children.map(textOf),
+      ["All categories", "Kicks", "Snares", "User 1", "Unsorted"],
+    );
+    choose(menu(root, "Tag"), "deep");
+    assert.deepStrictEqual(names(root), ["Sound 1", "Sound 2"], "the tag narrows the list");
+    choose(menu(root, "Category"), "Snares");
+    assert.deepStrictEqual(names(root), ["Sound 2"]);
+    choose(menu(root, "Category"), "");
+    choose(menu(root, "Tag"), "");
+    const fav = all(root).find((n) => textOf(n) === "Favourites only" && n.tagName === "BUTTON");
+    fav.fire("click");
+    assert.strictEqual(fav.attrs["aria-pressed"], "true");
+    assert.deepStrictEqual(names(root), ["Sound 1"], "favourites only");
+    press(root, "Fill the pads with the listed sounds");
+    return "write";
+  });
+  await libkit.open(TAGGED);
+  assert.deepStrictEqual(Array.from(env.sent).slice(start), ["lib_kit_check\t" + KEEP32({ 0: "s1" })], "Fill takes the filtered list");
+  playUser(env, (root) => {
+    assert.ok(!menu(root, "Tag"), "no tag in the library: no tag menu");
+    return "cancel";
+  });
+  await libkit.open(SOUNDS);
 }
 
 const byClass = (root, name) =>
@@ -161,7 +223,7 @@ async function checkExport(env) {
     "the export button of Live's beat strip starts disabled",
   );
   all(root)
-    .find((n) => n.tagName === "BUTTON" && textOf(n).startsWith("Beats ("))
+    .find((n) => n.tagName === "BUTTON" && (n.attrs["aria-label"] || "").startsWith("Beats: "))
     .click();
   env.receive({
     event: "beat",
@@ -188,9 +250,11 @@ async function checkExport(env) {
 (async () => {
   const env = load(process.argv[2], FILES);
   checkModel(env.window.Tempester.libkit);
+  checkFilters(env.window.Tempester.libkit);
   await checkDialog(env);
+  await checkFilterDialog(env);
   await checkExport(env);
-  console.log("ok: kit model, dialog, two-step flow, export buttons");
+  console.log("ok: kit model, filters, dialog, two-step flow, export buttons");
 })().catch((e) => {
   console.error(e.stack || e);
   process.exit(1);

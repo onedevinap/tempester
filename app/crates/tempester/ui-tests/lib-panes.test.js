@@ -1,7 +1,8 @@
 /* The two panes of the Library page and the column between them, on the fake DOM (run by tools/test_app.sh):
    `node lib-panes.test.js <ui folder>`. The decisions with no DOM (lib-folders.js, lib-moves.js: folders, marks and
    what a move would do, its caption included), then the page: the Tempest pane (Live first, a folder listed when
-   opened, the counts of every folder from one answer, the names that cannot be asked for never checked; beats and
+   opened, the counts of every folder from one answer, the names that cannot be asked for never checked, the head's
+   box checking every file shown that can be fetched, the kind tabs counting the computer and the Tempest; beats and
    projects with Factory and the top level, which are never written), « Store → » (to a folder
    after one confirmation, to Live through the send check, one item at a time), « ← Fetch » (checked names into the
    folder open on the left; Live's sound saved under its own name or one asked for, into that folder; Live's project),
@@ -101,7 +102,8 @@ function setup(uiDir) {
   env.kit.updateSession({ connected: true, fake: true });
   env.receive({ event: "library", kind: "sounds", files: SOUNDS, trash: 0 });
   env.receive({ event: "library", kind: "beats", files: [item("b1", "beats", "Groove")], trash: 0 });
-  env.receive({ event: "library", kind: "projects", files: [item("p1", "projects", "Song")], trash: 0 });
+  const backup = item("p9", "projects", "Auto backup", { slot: true });
+  env.receive({ event: "library", kind: "projects", files: [item("p1", "projects", "Song"), backup], trash: 0 });
   return env;
 }
 
@@ -110,8 +112,13 @@ const folder = (env, side, name) =>
   withClass(pane(env, side), "lib-folder").find((n) => textOf(withClass(n, "lib-folder-name")[0]) === name);
 const tempestRows = (env) => withClass(pane(env, "tempest"), "lib-row");
 const computerRows = (env) => withClass(pane(env, "computer"), "lib-row");
+const isBox = (n) => n.attrs.type === "checkbox";
+const tempestBoxes = (env) => tempestRows(env).map((row) => all(row).find(isBox));
+const checkAll = (env) => all(withClass(pane(env, "tempest"), "lib-head")[0]).find(isBox);
+const tick_ = (box, on) => ((box.checked = on), box.fire("change"));
 const hint = (env, which) => textOf(env.byId["lib-" + which + "-hint"]);
-const kind = (env, label) => all(env.root).find((n) => n.tagName === "BUTTON" && textOf(n).startsWith(label + " ("));
+const kind = (env, label) =>
+  all(env.root).find((n) => n.tagName === "BUTTON" && (n.attrs["aria-label"] || "").startsWith(label + ": "));
 const STORE = "Store on the Tempest";
 const FETCH = "Fetch to the computer";
 const TO_RIGHT = "Open this folder on the right";
@@ -137,6 +144,7 @@ function checkTempestPane(env) {
   assert.deepStrictEqual(heads.map(textOf), ["Playing now", "Folders"]);
   assert.strictEqual(heads[1].attrs.title, "Kept after power-off", "the folders head says they survive power-off");
   assert.ok(textOf(tempestRows(env)[0]).includes("unknown"), "Live before any answer");
+  assert.ok(checkAll(env).disabled, "nothing to check on Live");
   env.sent.length = 0;
   folder(env, "tempest", "Kicks").click();
   assert.deepStrictEqual(env.sent, ["lib_machine_list\tsounds\tKicks"], "opening a folder lists it");
@@ -145,7 +153,7 @@ function checkTempestPane(env) {
   assert.strictEqual(tempestRows(env).length, 3);
   assert.ok(textOf(tempestRows(env)[0]).endsWith("yes"), "Kick A is on the computer");
   assert.ok(textOf(tempestRows(env)[2]).endsWith("no"), "Kick C is not");
-  const boxes = all(pane(env, "tempest")).filter((n) => n.attrs.type === "checkbox");
+  const boxes = tempestBoxes(env);
   assert.ok(boxes[1].disabled && textOf(tempestRows(env)[1]).includes("can't fetch"), "a name the request cannot carry");
   assert.strictEqual(textOf(withClass(folder(env, "tempest", "Kicks"), "lib-folder-count")[0]), "3", "the listed folder counts");
   checkCounts(env);
@@ -157,8 +165,12 @@ const COUNTS = {
   many: 16382,
   sounds: { Kicks: 116, Snares: 110, HiHats: null, Toms: 16382 },
   beats: { Factory: 0, "Beats 9": 1, "Top level": 1 },
-  projects: { "Projects 9": 2 },
+  projects: Object.assign(
+    { Factory: 1, "Top level": 0, "Projects 9": 2 },
+    ...Array.from({ length: 8 }, (_, i) => ({ ["Projects " + (i + 1)]: 0 })),
+  ),
 };
+const tab = (env, label) => kind(env, label).attrs["aria-label"];
 
 const count = (env, name) => textOf(withClass(folder(env, "tempest", name), "lib-folder-count")[0]);
 
@@ -168,13 +180,34 @@ function checkCounts(env) {
   env.T.libpage.tempest.show();
   assert.deepStrictEqual(env.sent, ["lib_machine_counts", "lib_machine_list\tsounds\tKicks"], "shown: the counts, the open folder");
   assert.strictEqual(count(env, "Snares"), "", "no count before the answer");
+  assert.strictEqual(tab(env, "Projects"), "Projects: 1 on the computer, not known on the Tempest", "a tab before the answer");
   env.receive(COUNTS);
+  assert.strictEqual(tab(env, "Projects"), "Projects: 1 on the computer, 3 on the Tempest", "every folder added up");
+  assert.ok(textOf(kind(env, "Projects")).includes("Computer 1") && textOf(kind(env, "Projects")).includes("Tempest 3"));
+  assert.strictEqual(
+    tab(env, "Sounds"),
+    "Sounds: 3 on the computer, 16495+ on the Tempest",
+    "a minimum: the listed folder by its listing, a folder not opened, a folder holding that many or more",
+  );
+  assert.strictEqual(tab(env, "Beats"), "Beats: 1 on the computer, 2+ on the Tempest", "a folder with no count: a minimum");
+  env.receive(Object.assign({}, COUNTS, { projects: Object.assign({}, COUNTS.projects, { "Projects 1": COUNTS.many }) }));
+  assert.ok(tab(env, "Projects").endsWith("16385+ on the Tempest"), "a folder holding that many or more: a minimum");
+  env.receive(COUNTS);
+  env.kit.updateSession({ connected: false });
+  assert.ok(tab(env, "Projects").endsWith("not known on the Tempest"), "disconnected: no count of the Tempest");
+  env.sent.length = 0;
+  env.kit.updateSession({ connected: true, fake: true });
+  assert.deepStrictEqual(env.sent, ["lib_machine_counts", "lib_machine_list\tsounds\tKicks"], "connected again: asked again");
+  env.kit.updateSession({ connected: true, fake: true });
+  assert.strictEqual(env.sent.length, 2, "still connected: not asked twice");
+  assert.ok(tab(env, "Projects").endsWith("3 on the Tempest"));
   assert.strictEqual(count(env, "Snares"), "110", "from the counts answer");
   assert.strictEqual(count(env, "Kicks"), "3", "the listing of the folder wins");
   assert.strictEqual(count(env, "HiHats"), "", "a folder the machine could not open has none");
   assert.strictEqual(count(env, "Toms"), "16382+", "that many or more");
   env.receive({ event: "machine_counts", available: false, why: "update its OS" });
   assert.strictEqual(count(env, "Snares"), "", "an OS before 1.7.1.0: no counts");
+  assert.ok(tab(env, "Sounds").endsWith("not known on the Tempest"), "nor in the tabs");
   env.receive(COUNTS);
 }
 
@@ -205,16 +238,37 @@ async function checkStore(env) {
   box(0).fire("click", {});
 }
 
+/* The box of the column head: every file shown that can be fetched, and only those; it follows the rows' boxes. */
+function checkCheckAll(env) {
+  const checked = () => tempestBoxes(env).map((b) => b.checked);
+  assert.strictEqual(checkAll(env).getAttribute("aria-label"), "Check all shown");
+  assert.ok(!checkAll(env).disabled && !checkAll(env).checked, "a listed folder: offered, nothing checked yet");
+  tick_(checkAll(env), true);
+  assert.deepStrictEqual(checked(), [true, false, true], "a name that cannot be fetched is left out");
+  assert.ok(checkAll(env).checked);
+  tick_(tempestBoxes(env)[0], false);
+  assert.ok(!checkAll(env).checked, "one row unchecked: the head's box is no longer checked");
+  tick_(checkAll(env), true);
+  tick_(checkAll(env), false);
+  assert.deepStrictEqual(checked(), [false, false, false], "unchecked: all of them");
+  assert.strictEqual(hint(env, "fetch"), "nothing checked");
+  const search = withClass(pane(env, "tempest"), "lib-search")[0];
+  search.value = "kick c";
+  search.fire("input");
+  tick_(checkAll(env), true);
+  search.value = "";
+  search.fire("input");
+  assert.deepStrictEqual(checked(), [false, false, true], "only the files the search keeps");
+  assert.ok(!checkAll(env).checked, "not all of the folder");
+  tick_(checkAll(env), true);
+}
+
 async function checkFetchFolder(env) {
   folder(env, "computer", "User 2").click();
   folder(env, "tempest", "Kicks").click();
   env.receive(KICKS);
   assert.strictEqual(hint(env, "fetch"), "nothing checked");
-  const boxes = all(pane(env, "tempest")).filter((n) => n.attrs.type === "checkbox");
-  for (const b of boxes) {
-    b.checked = true;
-    b.fire("change");
-  }
+  checkCheckAll(env);
   assert.strictEqual(hint(env, "fetch"), "2 → User 2", "only what can be fetched is counted");
   env.sent.length = 0;
   press(env.root, FETCH);

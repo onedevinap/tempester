@@ -6,7 +6,10 @@
 .lib-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .lib-title-row h2 { margin: 0; font-size: 22px; }
 .lib-title-row .lib-kinds { margin: 0 auto; }
-.lib-kinds button { min-height: 44px; padding: 8px 22px; font-size: 17px; }
+.lib-kinds button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; padding: 6px 18px; font-size: 17px; }
+.lib-kind-name { font-size: 19px; font-weight: 600; }
+.lib-kind-counts { display: flex; gap: 14px; white-space: nowrap; }
+.lib-kind-count strong { color: var(--text); font-weight: 600; }
 
 .lib-panes { display: grid; grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr); gap: 10px; }
 .lib-pane { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
@@ -58,7 +61,7 @@
 .lib-row .col-name .icon, .lib-row .col-name .icon svg { width: 18px; height: 18px; }
 .lib-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-fav { color: var(--warn); flex: none; }
-.lib-row .col-check input { width: 22px; height: 22px; margin: 0; }
+.lib-row .col-check input, .lib-head .col-check input { width: 22px; height: 22px; margin: 0; }
 .lib-row .col-mark { font-size: 17px; }
 .lib-row .col-mark.on { color: var(--accent); }
 .lib-row .col-act { display: flex; justify-content: flex-end; overflow: visible; }
@@ -163,7 +166,7 @@
    panes have a fixed height and scroll inside themselves; a pad tile has a fixed size whatever its sound's name. */
 .lib-dialog.kit { width: min(1180px, 96vw); }
 .kit .lib-dialog-body { max-height: none; }
-.kit .toolbar { margin-bottom: 8px; }
+.kit .toolbar, .kit .lib-filters { margin-bottom: 8px; }
 .kit-cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; height: 340px; }
 .kit-list { overflow-x: hidden; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
 .kit-sound { grid-template-columns: minmax(0, 1fr) 84px; cursor: pointer; }

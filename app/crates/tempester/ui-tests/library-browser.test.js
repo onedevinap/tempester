@@ -142,7 +142,7 @@ const folderButton = (env, side, name) =>
 const countOf = (env, name) => textOf(withClass(folderButton(env, "computer", name), "lib-folder-count")[0]);
 const first = (env) => textOf(withClass(rowsOf(env)[0], "lib-name-text")[0]);
 const kindButton = (env, label) =>
-  all(env.root).find((n) => n.tagName === "BUTTON" && textOf(n).startsWith(label + " ("));
+  all(env.root).find((n) => n.tagName === "BUTTON" && (n.attrs["aria-label"] || "").startsWith(label + ": "));
 
 function type(env, text) {
   env.byId["lib-search"].value = text;
@@ -157,7 +157,7 @@ function setFilter(env, label, value) {
 }
 
 function checkFolders(env) {
-  assert.ok(textOf(env.root).includes("Sounds (320)"), "the kind selector counts");
+  assert.ok(labelled(env.root, "Sounds: 320 on the computer, not known on the Tempest")[0], "the kind selector counts");
   assert.strictEqual(rowsOf(env).length, 80, "the first folder holding something opens: Kicks");
   assert.ok(textOf(env.root).includes("80 in Kicks"), "the count line names the folder");
   assert.strictEqual(countOf(env, "Snares"), "80");

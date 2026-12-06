@@ -11,6 +11,14 @@ const [uiDir, scratch] = process.argv.slice(2);
 const FILES = ALL;
 
 const variants = {
+  "the category filter is ignored": ["lib-kit.js", "      .filter((item) => !f.category || F.folderOf(item) === f.category)\n", ""],
+  "a category is the Sound Type alone": ["lib-kit.js", "F.folderOf(item) === f.category)", "item.sound_type === f.category)"],
+  "the tag filter is ignored": ["lib-kit.js", "      .filter((item) => !f.tag || tagsOf(item).includes(f.tag))\n", ""],
+  "the favourites filter is ignored": ["lib-kit.js", "      .filter((item) => !f.favourites || item.favourite)\n", ""],
+  "the search does not read the tags": ["lib-kit.js", 'item.folder, tagsOf(item).join(" ")]', "item.folder]"],
+  "the menus offer an auto backup's tags": ["lib-kit.js", "const kept = sounds.filter((item) => !item.slot);", "const kept = sounds;"],
+  "the dialog does not apply its filters": ["lib-kit.js", "return matching(sounds, view.query, view.filters);", "return matching(sounds, view.query);"],
+  "an empty tag menu is shown": ["lib-kit.js", "f.tags.length ? filterSelect(", "true ? filterSelect("],
   "a pad out of the 16 in use is assigned": [
     "lib-kit.js",
     "if (pad >= 0 && pad < kitState.count)",

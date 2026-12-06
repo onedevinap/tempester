@@ -1,6 +1,6 @@
 # Tempester user manual
 
-This manual covers the Tempester app 0.1.10, the Tempester Control plugin, and how to install Tempester OS.
+This manual covers the Tempester app 0.1.11, the Tempester Control plugin, and how to install Tempester OS.
 
 What each firmware release changes: [firmware](firmware.md). The exact MIDI messages: [MIDI protocol](midi-protocol.md).
 Screenshots show the app with example data.
@@ -162,8 +162,12 @@ machine, in its memory only: nothing is saved to its flash until you save on the
 ![Library](images/library.png)
 
 The Library page has two panes built the same way: **Computer** on the left (your library) and **Tempest** on the
-right (the machine). One selector at the top, **Sounds | Beats | Projects**, chooses the kind for both. Each pane has a
-search box, a column of folders with their counts, and a list with check boxes. A last column says whether each item is
+right (the machine). One selector at the top, **Sounds | Beats | Projects**, chooses the kind for both; each of its tabs
+shows two counts, **Computer** (the items of that kind in your library) and **Tempest** (the files in the machine's
+folders, from Tempester 1.7.1.0; « ? » while not connected or not known, a « + » when a folder could not be counted
+exactly). Each pane has a
+search box, a column of folders with their counts, and a list with check boxes. On the Tempest side, the box at the top
+of the list checks every file shown (the search narrows them), or unchecks them. A last column says whether each item is
 also on the other side (**On the Tempest** on the left: yes, no, Live, not checked; **On the computer** on the right);
 its tooltip says how that was decided (by content when both sides know it, by name otherwise).
 The **journal** at the bottom shows the last thing the library did; its button opens every message.
@@ -267,8 +271,9 @@ To **send a project back**, check it and press Store (→) with Live open (or us
 
 The Kit button of the Computer pane's toolbar. Needs a connection and Tempester 1.5.2.0 or later.
 
-1. Put library sounds on the pads (16 or 32). Select a sound then click a pad, or drag it onto the pad. **Fill** puts
-   the listed sounds on the pads in order.
+1. Put library sounds on the pads (16 or 32). Select a sound then click a pad, or drag it onto the pad. The search
+   reads names, Sound Types, folders and tags; the **Category** and **Tag** menus and **Favourites only** narrow the
+   list as in the Library. **Fill** puts the listed sounds on the pads in order.
 2. **Send to Live...** fetches the current beat and says what would be replaced. If the library does
    not hold that beat yet, it is saved first as an automatic backup.
 3. Confirm. Only the sounds of the chosen pads change; the beat's events and settings are kept.
@@ -299,7 +304,8 @@ That note comes from the **pad note table** (Machine page, « Pads » button). T
 MIDI Note : Pad), not 36 + pad.
 
 - The app starts with one machine's table: A1-A15 on the white keys from C2, A16 on 61, B on 62-77.
-- It learns your table when you tap the pads on the machine in 16 Sounds. This needs Remote Pad OUT on and Tempester
+- It learns your table when you tap the pads on the machine in 16 Sounds: it reads the machine's notes and never
+  changes them on the machine, so a note that was already right stays as it is (its pad is framed). This needs Remote Pad OUT on and Tempester
   1.6.0.0 or later. Only notes on the Remote Pad OUT channel are learned, and a note another pad already has is never
   taken.
 - You can also type a note per pad, or reset.

@@ -1,8 +1,10 @@
 /* The Tempest pane of the Library page, built like the Computer pane: a header with a search box, a folder column
    (first « Live », what the machine plays now; then its folders, kept after power-off), and the files of the open
-   folder with check boxes and a mark saying whether each one is also in the library. Opening a folder lists it
+   folder with check boxes and a mark saying whether each one is also in the library; the box of the column head
+   checks every file shown (those the search keeps), or unchecks them. Opening a folder lists it
    (lib-machine.js). The folder column shows how many files each folder holds, from one request for all of them
-   (Tempester 1.7.1.0), asked when the pane is shown and when the kind changes. Live shows the machine's current item
+   (Tempester 1.7.1.0), asked when the pane is shown, when the kind changes and when the Tempest gets connected
+   after the pane was shown. Live shows the machine's current item
    and its tools (lib-live.js). The kind is the page's; Live stays open when it changes. Loaded after lib-live.js. */
 "use strict";
 window.Tempester = window.Tempester || {};
@@ -25,6 +27,7 @@ window.Tempester.libtempest = (function () {
     notAskedHow: "« Ask the Tempest » below names it.",
     cannot: "can't fetch",
     cannotHow: "Its name has a character the Tempest can't send.",
+    checkAll: "Check all shown",
   };
 
   /* `libraryItems(kind)`: the Computer pane's items, for the « On the computer » marks. */
@@ -49,8 +52,17 @@ window.Tempester.libtempest = (function () {
 
     /* The pane comes into view: the counts of every folder, and the open folder listed again. */
     function show() {
+      state.shown = true;
       askCounts();
       open(state.folder);
+    }
+
+    /* The Tempest gets connected once the pane was shown: what `show` could not ask then is asked now. */
+    function onSession(session) {
+      const justConnected = session.connected && !state.wasConnected;
+      state.wasConnected = session.connected;
+      if (justConnected && state.shown) show();
+      else renderList();
     }
 
     /* Live stays open; another folder follows the kind (the same name when it has one, else its first folder). */
@@ -110,6 +122,7 @@ window.Tempester.libtempest = (function () {
       box.checked = !!state.checked[i];
       box.addEventListener("change", () => {
         state.checked[i] = box.checked;
+        syncCheckAll();
         told();
       });
       const mark = entry.requestable
@@ -127,6 +140,29 @@ window.Tempester.libtempest = (function () {
       return rows.length ? "" : "No match.";
     }
 
+    /* The places, in the open folder's listing, of the files the search keeps and Fetch can ask for. */
+    function fetchableShown() {
+      const l = current();
+      if (state.folder === F.LIVE || !l || l === "waiting") return [];
+      const query = state.query.trim().toLowerCase();
+      return l.names
+        .map((entry, i) => (entry.requestable && (!query || entry.name.toLowerCase().includes(query)) ? i : -1))
+        .filter((i) => i >= 0);
+    }
+
+    /* The head's box: checked when every file it would check is checked, off when there is none. */
+    function syncCheckAll() {
+      const shown = fetchableShown();
+      els.checkAll.disabled = !shown.length;
+      els.checkAll.checked = shown.length > 0 && shown.every((i) => state.checked[i]);
+    }
+
+    function checkAllShown(on) {
+      for (const i of fetchableShown()) state.checked[i] = on;
+      renderList();
+      told();
+    }
+
     function renderList() {
       const l = current();
       const query = state.query.trim().toLowerCase();
@@ -137,6 +173,7 @@ window.Tempester.libtempest = (function () {
             ? l.names.map(listingRow).filter((r, i) => !query || l.names[i].name.toLowerCase().includes(query))
             : [];
       els.list.replaceChildren(...rows);
+      syncCheckAll();
       const text = note(l, rows);
       els.note.textContent = text;
       els.note.hidden = !text;
@@ -176,14 +213,17 @@ window.Tempester.libtempest = (function () {
       els.folderTitle = el("span", {});
       els.list = el("div", { class: "lib-list dense tempest", "aria-label": "Files on the Tempest" });
       els.note = el("p", { class: "lib-empty mid", hidden: true });
+      els.checkAll = el("input", { type: "checkbox", "aria-label": S.checkAll, title: S.checkAll });
+      els.checkAll.addEventListener("change", () => checkAllShown(els.checkAll.checked));
       const main = el(
         "div",
         { class: "lib-pane-main" },
-        el("div", { class: "lib-listwrap" }, el("div", { class: "lib-head tempest" }, el("span", {}), els.folderTitle, el("span", {}, "On the computer")), els.list, els.note),
+        el("div", { class: "lib-listwrap" }, el("div", { class: "lib-head tempest" }, el("span", { class: "col-check" }, els.checkAll), els.folderTitle, el("span", {}, "On the computer")), els.list, els.note),
         el("div", { class: "lib-live" }, ...Object.values(live)),
       );
       machine.onChange(render);
-      kit.onSession(() => renderList());
+      state.wasConnected = kit.session.connected;
+      kit.onSession(onSession);
       render();
       return el("section", { class: "lib-pane tempest", "aria-label": S.title }, buildHead(), el("div", { class: "lib-pane-body" }, els.folders, main));
     }

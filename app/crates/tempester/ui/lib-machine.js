@@ -4,11 +4,12 @@
    beat (`sound` / `beat` events, with their hash). Listing is `lib_machine_list <kind> <folder>`; the names checked
    are fetched with `lib_machine_fetch` (names in hex: a machine name may hold any byte). A name the machine cannot be
    asked for (a byte above 0x7F, more than 27 bytes) is shown, never fetched. The decisions are plain functions
-   (`fetchArgs`, `countText`) so that the tests drive them without the page. Loaded after lib-folders.js. */
+   (`fetchArgs`, `countText`, `totalText`) so that the tests drive them without the page. Loaded after lib-folders.js. */
 "use strict";
 window.Tempester = window.Tempester || {};
 window.Tempester.libmachine = (function () {
   const bridge = window.Tempester.bridge;
+  const F = window.Tempester.libfolders;
 
   const listings = { sounds: {}, beats: {}, projects: {} };
   const live = { sounds: null, beats: null, projects: null };
@@ -60,6 +61,25 @@ window.Tempester.libmachine = (function () {
     return n >= counts.many ? n + "+" : String(n);
   }
 
+  /* The files of a kind on the machine, every folder added up (the page's kind tabs): null while the counts are not
+     known (no answer yet, an OS before 1.7.1.0), else the number, followed by "+" when it is a minimum (a folder that
+     holds `many` files or more, or that the machine could not open). A listed folder counts by its listing. */
+  function totalText(kind) {
+    if (!counts || !counts.available || !counts[kind]) return null;
+    let sum = 0;
+    let atLeast = false;
+    for (const folder of F.tempestFolders(kind)) {
+      const l = listings[kind][folder];
+      const n = l ? l.total : counts[kind][folder];
+      if (typeof n !== "number") atLeast = true;
+      else {
+        sum += n;
+        if (!l && n >= counts.many) atLeast = true;
+      }
+    }
+    return sum + (atLeast ? "+" : "");
+  }
+
   /* What the Computer pane compares with: the current item and the listings of a kind. */
   function known(kind) {
     return { live: live[kind], listings: listings[kind] };
@@ -98,5 +118,5 @@ window.Tempester.libmachine = (function () {
     });
   }
 
-  return { listings, live, request, listing, fetchArgs, askCounts, countText, known, onChange };
+  return { listings, live, request, listing, fetchArgs, askCounts, countText, totalText, known, onChange };
 })();

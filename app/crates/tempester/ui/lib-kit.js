@@ -1,10 +1,11 @@
 /* The kit builder: put sounds of the library on the pads of the machine's current beat. A dialog with the sounds of the
-   library on one side (search as you type) and the pads on the other (16 or 32, with each pad's sound name and type).
+   library on one side (search as you type; a category, a tag or the favourites narrow the list, as in the Library) and
+   the pads on the other (16 or 32, with each pad's sound name and type).
    A sound goes to a pad by selecting it and then clicking the pad, or by dragging it onto the pad; "Fill" puts the
    listed sounds on the pads in order. Nothing is written here: « Write to the machine's beat » asks Rust to look at the
    machine's beat (`lib_kit_check`); what would be replaced is confirmed in the usual send dialog (lib-flow.js), and
    only the sounds change in the beat. The decisions are plain functions (`createKit`, `assign`, `ids`...) so that the
-   tests can drive them without a dialog. Loaded after lib-flow.js. */
+   tests can drive them without a dialog. Loaded after lib-flow.js and lib-folders.js. */
 "use strict";
 window.Tempester = window.Tempester || {};
 window.Tempester.libkit = (function () {
@@ -12,6 +13,7 @@ window.Tempester.libkit = (function () {
   const icons = window.Tempester.icons;
   const dialogs = window.Tempester.dialogs;
   const flow = window.Tempester.libflow;
+  const F = window.Tempester.libfolders;
 
   const PADS = 32;
   const KEEP = "_";
@@ -19,6 +21,11 @@ window.Tempester.libkit = (function () {
     title: "Kit builder",
     lead: "Pick a sound per pad, then send them to the beat on Live. Only those pads change; the beat is backed up first if needed.",
     search: "Search sounds...",
+    category: "Category",
+    allCategories: "All categories",
+    tag: "Tag",
+    allTags: "All tags",
+    favourites: "Favourites only",
     list: "Sounds on the computer",
     none: "No sound on the computer yet.",
     noMatch: "No match.",
@@ -74,22 +81,36 @@ window.Tempester.libkit = (function () {
       .join(",");
   }
 
-  /* The sounds that match the search (name, type, folder), by name. */
-  function matching(sounds, query) {
+  const tagsOf = (item) => item.tags || [];
+
+  /* The sounds that match the search (name, type, folder, tags) and the filters, by name. `filters`: a category (the
+     Library's folder of the sound: its Sound Type, or the machine folder it was fetched from), a tag, the favourites
+     only; each one left empty filters nothing. */
+  function matching(sounds, query, filters) {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const f = filters || {};
     return sounds
       .filter((item) => !item.slot)
+      .filter((item) => !f.category || F.folderOf(item) === f.category)
+      .filter((item) => !f.tag || tagsOf(item).includes(f.tag))
+      .filter((item) => !f.favourites || item.favourite)
       .filter((item) => {
-        const text = (
-          item.display +
-          " " +
-          (item.sound_type || "") +
-          " " +
-          item.folder
-        ).toLowerCase();
+        const text = [item.display, item.sound_type || "", item.folder, tagsOf(item).join(" ")]
+          .join(" ")
+          .toLowerCase();
         return words.every((w) => text.includes(w));
       })
       .sort((a, b) => a.display.localeCompare(b.display));
+  }
+
+  /* What the filter menus offer: the categories that hold a sound, in the Library's order, and the tags in use. */
+  function facets(sounds) {
+    const kept = sounds.filter((item) => !item.slot);
+    const held = new Set(kept.map(F.folderOf));
+    return {
+      categories: F.computerFolders("sounds").filter((name) => held.has(name)),
+      tags: Array.from(new Set(kept.flatMap(tagsOf))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })),
+    };
   }
 
   /* ---- the dialog ------------------------------------------------------------------------------------------- */
@@ -100,11 +121,47 @@ window.Tempester.libkit = (function () {
 
   async function open(sounds) {
     const state = createKit(16);
-    const view = { query: "", selected: null };
+    const view = { query: "", selected: null, filters: { category: "", tag: "", favourites: false } };
     const els = {};
 
     function listed() {
-      return matching(sounds, view.query);
+      return matching(sounds, view.query, view.filters);
+    }
+
+    function filterSelect(key, label, allLabel, values) {
+      const select = el(
+        "select",
+        { "aria-label": label },
+        ...[["", allLabel], ...values.map((v) => [v, v])].map(([value, text]) => el("option", { value }, text)),
+      );
+      select.addEventListener("change", () => {
+        view.filters[key] = select.value;
+        renderList();
+      });
+      return select;
+    }
+
+    function favouriteChip() {
+      const chip = el("button", { class: "chip", type: "button", "aria-pressed": "false" }, S.favourites);
+      chip.addEventListener("click", () => {
+        view.filters.favourites = !view.filters.favourites;
+        chip.setAttribute("aria-pressed", String(view.filters.favourites));
+        chip.setAttribute("class", "chip" + (view.filters.favourites ? " on" : ""));
+        renderList();
+      });
+      return chip;
+    }
+
+    /* The filters: a menu is left out when it would offer nothing (no tag in the library). */
+    function buildFilters() {
+      const f = facets(sounds);
+      return el(
+        "div",
+        { class: "lib-filters" },
+        f.categories.length ? filterSelect("category", S.category, S.allCategories, f.categories) : null,
+        f.tags.length ? filterSelect("tag", S.tag, S.allTags, f.tags) : null,
+        favouriteChip(),
+      );
     }
 
     function renderList() {
@@ -232,6 +289,7 @@ window.Tempester.libkit = (function () {
           renderGrid();
         }),
       ),
+      buildFilters(),
       el("div", { class: "kit-cols" }, els.list, els.grid),
       els.count,
     ];
@@ -252,5 +310,5 @@ window.Tempester.libkit = (function () {
     return answer === "write" ? ids(state) : null;
   }
 
-  return { open, createKit, assign, clear, clearAll, fill, setCount, filled, ids, matching };
+  return { open, createKit, assign, clear, clearAll, fill, setCount, filled, ids, matching, facets };
 })();

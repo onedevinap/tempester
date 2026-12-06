@@ -18,7 +18,7 @@ window.Tempester.padNotesPanel = (function () {
     open: "Pads: the MIDI note and the MIDI channel of each pad",
     openText: "Pads",
     title: "Pad notes and channels",
-    lead: "The Tempest plays each pad with its own MIDI note (System > MIDI Note : Pad A1-B16), not 36 + pad. The app plays, sequences and exports every pad with the note shown here. Learn: set Pad Function to 16 Sounds on the Tempest (Remote Pad OUT on, Tempester 1.6.0.0 or later for the pad LEDs) and tap the pads; press Sound Bank B first for B1-B16. The app also learns on its own whenever a pad is tapped. Each note plays one pad only.",
+    lead: "The Tempest plays each pad with its own MIDI note (System > MIDI Note : Pad A1-B16), not 36 + pad. The app plays, sequences and exports every pad with the note shown here. Learn reads the machine's notes into this table; it never changes them on the machine (a note already right stays as it is, its pad is framed). To learn: set Pad Function to 16 Sounds on the Tempest (Remote Pad OUT on, Tempester 1.6.0.0 or later for the pad LEDs) and tap the pads; press Sound Bank B first for B1-B16. The app also learns on its own whenever a pad is tapped. Each note plays one pad only.",
     learnOn: "Stop learning",
     learnOff: "Learn: tap the pads on the machine",
     learnText: "Learn",

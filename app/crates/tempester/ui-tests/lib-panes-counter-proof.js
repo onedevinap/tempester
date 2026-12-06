@@ -14,6 +14,7 @@ const PANES = "lib-panes.js";
 const TEMPEST = "lib-tempest-pane.js";
 const ACTIONS = "lib-actions.js";
 const MACHINE = "lib-machine.js";
+const PAGE = "page-library.js";
 
 const variants = {
   "Unsorted dropped from the computer's folders": [FOLDERS, "return MACHINE[kind].concat([UNSORTED]);", "return MACHINE[kind].slice();"],
@@ -43,11 +44,25 @@ const variants = {
   "the folder is not listed when opened": [TEMPEST, "if (folder !== F.LIVE && kit.session.connected) machine.request(state.kind, folder);", ""],
   "Live does not stay open on a kind change": [TEMPEST, "if (was === F.LIVE) {", "if (false) {"],
   "a name that cannot be asked for can be checked": [TEMPEST, "box.disabled = !entry.requestable;", "box.disabled = false;"],
+  "check all checks a name that cannot be asked for": [TEMPEST, "(entry.requestable && (!query ||", "((!query ||"],
+  "check all ignores the search": [TEMPEST, "(!query || entry.name.toLowerCase().includes(query)) ? i : -1", "true) ? i : -1"],
+  "the head's box does not follow the rows": [TEMPEST, "        syncCheckAll();\n        told();", "        told();"],
+  "check all offered with nothing to check": [TEMPEST, "els.checkAll.disabled = !shown.length;", "els.checkAll.disabled = false;"],
+  "the tabs do not count the Tempest": [PAGE, "(kit.session.connected ? machine.totalText(kind) : null)", "null"],
+  "a tab keeps its count when disconnected": [PAGE, "(kit.session.connected ? machine.totalText(kind) : null)", "machine.totalText(kind)"],
+  "the tabs do not follow the counts answer": [PAGE, "    machine.onChange(renderKinds);\n", ""],
+  "the tabs do not follow the connection": [PAGE, "    kit.onSession(renderKinds);\n", ""],
+  "a tab counts the auto backups": [PAGE, "const local = items[kind].filter((i) => !i.slot).length;", "const local = items[kind].length;"],
+  "a folder not opened is not marked in the total": [MACHINE, 'if (typeof n !== "number") atLeast = true;\n      else {', 'if (typeof n === "number") {'],
+  "a full folder is not marked in the total": [MACHINE, "if (!l && n >= counts.many) atLeast = true;", ""],
+  "the total ignores a listing": [MACHINE, "const n = l ? l.total : counts[kind][folder];", "const n = counts[kind][folder];"],
+  "nothing is asked when the Tempest gets connected": [TEMPEST, "if (justConnected && state.shown) show();\n      else renderList();", "renderList();"],
+  "the counts are asked at every session change": [TEMPEST, "const justConnected = session.connected && !state.wasConnected;", "const justConnected = session.connected;"],
   "the counts are not shown": [MACHINE, "const n = counts && counts[kind] ? counts[kind][folder] : null;", "const n = null;"],
   "an unopened folder shows a count": [MACHINE, 'if (typeof n !== "number") return "";', 'if (n === undefined) return "";'],
   "a listing does not win over the counts": [MACHINE, "if (l) return String(l.total);", ""],
   "the counts are not asked on a kind change": [TEMPEST, "      state.kind = kind;\n      askCounts();", "      state.kind = kind;"],
-  "the counts are not asked when the pane is shown": [TEMPEST, "    function show() {\n      askCounts();", "    function show() {"],
+  "the counts are not asked when the pane is shown": [TEMPEST, "      state.shown = true;\n      askCounts();", "      state.shown = true;"],
 };
 
 let failed = 0;

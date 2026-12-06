@@ -8,6 +8,22 @@ never used). Details of each patch: [docs/firmware.md](docs/firmware.md).
 
 ### [Unreleased]
 
+### [0.1.11] - 2026-12-06
+
+#### Added
+- **Library tabs with both counts**: each of Sounds | Beats | Projects shows « Computer » (the items of that kind in
+  your library) and « Tempest » (the files in the machine's folders), whatever folder is open. The Tempest count needs
+  Tempester OS 1.7.1.0; it shows « ? » while not connected or not known, and a « + » when a folder could not be
+  counted exactly.
+- **Check all on the Tempest side** (issues #12, #6): the box at the top of the Tempest list checks every file shown
+  that can be fetched (the search narrows them), or unchecks them.
+- **Kit builder filters** (issue #13): Category, Tag and Favourites only narrow the list of sounds, as in the Library;
+  the search also reads the tags; Fill takes the filtered list.
+
+#### Changed
+- **Pad notes panel** (issue #14): the text says that Learn reads the machine's notes into the app's table and never
+  changes them on the machine.
+
 ### [0.1.10] - 2026-11-28
 
 #### Changed
