@@ -31,6 +31,7 @@ use tempest_proto::mixer_report::{report_bytes, MixerItem};
 use tempest_proto::os_image::{self, OsId, BLOCK_SIZE};
 use tempest_proto::pad_notes::PadNotes;
 use tempest_proto::project::{self, Received, BEATS};
+use tempest_proto::remote;
 use tempest_proto::sound::Sound;
 use tempest_proto::sound_message::{
     self, SoundMessage, REQUEST_BEAT, REQUEST_PROJECT, REQUEST_SOUND,
@@ -154,6 +155,10 @@ pub(crate) fn shifted_lists(data: &[u8]) -> Vec<u8> {
 struct State {
     parser: StreamParser,
     sound: Sound,
+    /// The pad whose sound is the current sound. As on the machine, a note plays a pad and does not select it.
+    selected_pad: usize,
+    /// On the Receiving screen (`swallowed_while_receiving`).
+    receiving: bool,
     beat: Vec<u8>,
     project: StoredProject,
     /// The n°28 defect: Play Lists of a received project are read one word late after a used list.
@@ -164,6 +169,10 @@ struct State {
     /// The folders a `63`, `62` or `61` fills (answered from 1.7.1.0: `fake_folders`).
     folders: FakeFolders,
 }
+
+/// The manufacturer id of the fake's own messages (non-commercial) and its one command.
+const FAKE_ID: u8 = 0x7D;
+const FAKE_SELECT_PAD: u8 = 0x01;
 
 fn initial_sound() -> Sound {
     let mut sound = Sound::with_defaults();
@@ -199,6 +208,8 @@ pub fn scripted_with(
     let state = Mutex::new(State {
         parser: StreamParser::new(),
         sound: initial_sound(),
+        selected_pad: 0,
+        receiving: false,
         beat: fake_beat_dump(),
         project: StoredProject::synthetic(),
         project_defect,
@@ -246,6 +257,9 @@ fn respond(state: &mut State, packet: &[u8]) -> Vec<Vec<u8>> {
         match message {
             Message::SysEx(sysex) => answers.extend(answer(state, &sysex)),
             Message::Channel(short) => {
+                if swallowed_while_receiving(state, short.status, short.data()) {
+                    continue;
+                }
                 let reply = state
                     .panel
                     .as_mut()
@@ -257,6 +271,24 @@ fn respond(state: &mut State, packet: &[u8]) -> Vec<Vec<u8>> {
         }
     }
     answers
+}
+
+/// After a sound or a beat is received the machine stays on its Receiving screen, which drops every note and every
+/// control change its main screen decodes (CC 12-27 and 52-59) until a key is pressed (the stock reception screen's state handler, seen on
+/// the author's machine on 06/12/2026). The remote keys, the NRPN and the state request are read before that screen.
+fn swallowed_while_receiving(state: &mut State, status: u8, data: &[u8]) -> bool {
+    if !state.receiving {
+        return false;
+    }
+    match (status & 0xF0, data.first().copied()) {
+        (0xB0, Some(remote::CC_KEY_PRESS)) => {
+            state.receiving = false;
+            false
+        }
+        (0x80 | 0x90, _) => true,
+        (0xB0, Some(controller)) => matches!(controller, 12..=27 | 52..=59),
+        _ => false,
+    }
 }
 
 fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
@@ -278,6 +310,12 @@ fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
             .as_ref()
             .map(|panel| full_backup::synthetic::answer_with(&panel.pad_channels))
             .unwrap_or_default();
+    }
+    if let [0xF0, FAKE_ID, FAKE_SELECT_PAD, pad, 0xF7] = *sysex {
+        if usize::from(pad) < PADS {
+            select_pad(state, usize::from(pad));
+        }
+        return Vec::new();
     }
     if sysex == REQUEST_SOUND {
         return vec![sound_message::encode_current(&state.sound)];
@@ -313,8 +351,13 @@ fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
     }
     if let Ok(SoundMessage::Current(sound)) = sound_message::decode(sysex) {
         state.sound = sound;
+        state.receiving = true;
     } else if let Ok(summary) = beat::summarize(sysex) {
+        state.receiving = true;
         state.beat = sysex.to_vec();
+        if let Some(sound) = sound_of(sysex, state.selected_pad) {
+            state.sound = sound;
+        }
         if let Some(panel) = state.panel.as_mut() {
             panel.probability = summary.play_probability;
         }
@@ -322,16 +365,51 @@ fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
     Vec::new()
 }
 
-/// The current beat with the play probabilities CC 14 set (n°36 keeps them in the beat), in the machine's layout.
+/// The current beat as the machine holds it, in its layout: the current sound is the selected pad's (a `60` lands
+/// there and a `41` shows it, as on the author's machine, 06/12/2026), with the play probabilities CC 14 set (n°36
+/// keeps them in the beat).
 fn beat_with_probability(state: &State) -> Vec<u8> {
-    let Some(panel) = &state.panel else {
-        return state.beat.clone();
-    };
     let message = &state.beat;
-    beat::read_body(&message[4..message.len() - 1])
-        .and_then(|data| beat::with_play_probability(&data, &panel.probability))
+    held_beat(state)
+        .and_then(|data| match &state.panel {
+            Some(panel) => beat::with_play_probability(&data, &panel.probability),
+            None => Ok(data),
+        })
         .map(|data| beat::machine_dump(&data))
         .unwrap_or_else(|_| message.clone())
+}
+
+/// The unpacked beat with the current sound in the selected pad.
+fn held_beat(state: &State) -> Result<Vec<u8>, beat::BeatError> {
+    let mut sounds: [Option<Sound>; PADS] = std::array::from_fn(|_| None);
+    sounds[state.selected_pad] = Some(state.sound.clone());
+    let message = &state.beat;
+    beat::read_body(&message[4..message.len() - 1])
+        .and_then(|data| beat::with_sounds(&data, &sounds))
+}
+
+/// The sound of pad `pad` in a beat message, if the beat reads.
+fn sound_of(message: &[u8], pad: usize) -> Option<Sound> {
+    let data = beat::read_body(message.get(4..message.len().checked_sub(1)?)?).ok()?;
+    beat::read_unpacked(&data).ok()?.sounds[pad].clone()
+}
+
+/// What a test sends for « the user selects pad `pad` on the panel » (no MIDI message does it on the machine): a
+/// SysEx of the non-commercial id `7D`, which the fake alone understands.
+#[cfg(test)]
+pub fn select_pad_message(pad: u8) -> [u8; 5] {
+    [0xF0, FAKE_ID, FAKE_SELECT_PAD, pad, 0xF7]
+}
+
+/// The pad left keeps the sound it had; the pad `pad` gives the current sound.
+fn select_pad(state: &mut State, pad: usize) {
+    if let Ok(data) = held_beat(state) {
+        state.beat = beat::machine_dump(&data);
+    }
+    state.selected_pad = pad;
+    if let Some(sound) = sound_of(&state.beat, pad) {
+        state.sound = sound;
+    }
 }
 
 /// Moves of the machine's own controls, as Tempester 1.6.3.0 reports them on Remote Pad OUT (channel 2 here): FX ribbon
@@ -444,6 +522,42 @@ mod tests {
         transport.send(request).unwrap();
         let answer = got.lock().unwrap().clone();
         answer
+    }
+
+    #[test]
+    fn test_scripted_when_a_sound_was_received_returns_notes_swallowed_until_a_key_is_pressed() {
+        let transport = scripted(true);
+        ask(&transport, &[0xB0, remote::CC_STATE_REQUEST, 1]);
+        let note = [0x90, PadNotes::default().note(1).expect("pad 2"), 100];
+        let played = ask(&transport, &note);
+        assert!(!played.is_empty(), "the pad LED answers a note");
+
+        ask(&transport, &sound_message::encode_current(&initial_sound()));
+        assert!(
+            ask(&transport, &note).is_empty(),
+            "Receiving: the note is dropped"
+        );
+        assert!(
+            ask(&transport, &[0xB0, 14, 50]).is_empty() && ask(&transport, &note).is_empty(),
+            "and stays dropped after a control change"
+        );
+
+        ask(
+            &transport,
+            &[
+                0xB0,
+                remote::CC_KEY_PRESS,
+                28,
+                0xB0,
+                remote::CC_KEY_RELEASE,
+                28,
+            ],
+        );
+        assert_eq!(
+            ask(&transport, &note),
+            played,
+            "a key leaves the Receiving screen"
+        );
     }
 
     #[test]

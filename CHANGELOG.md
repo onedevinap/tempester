@@ -6,7 +6,19 @@ never used). Details of each patch: [docs/firmware.md](docs/firmware.md).
 
 ## App
 
-### [Unreleased]
+### [0.1.12] - 2026-12-07
+
+#### Added
+- **Listen in the Kit builder** (issue #13): with Listen on, a sound selected in the list plays on the Tempest. The app
+  borrows the pad selected on the machine, keeps that pad's own sound, and puts it back when the dialog closes. Needs
+  Pad Function 16 Sounds and Tempester OS 1.6.4.0 or later. Tried from the app on the project's Tempest over USB
+  (6 December 2026).
+
+#### Changed
+- **Same check-all buttons on both sides of the Library**: the Tempest list now has the count line and the
+  « Check all shown » / « Uncheck all » buttons of the Computer list, in place of the box at the top of its list.
+- **Tempester OS 1.7.2.0 offered** on the OS update page (see Firmware below). The app does not use its delete
+  request.
 
 ### [0.1.11] - 2026-12-06
 
@@ -316,6 +328,31 @@ First public version.
 
 Each version is built from the official Main OS 1.5.0.2 by the user; Panel and SAM are unchanged, and the Voice chips
 keep the official Voice 1.5 unless Tempester Voice (below) is installed.
+
+### [1.7.2.0] - 2026-12-07
+
+MIDI right after a received file, pads on their own MIDI channel, one file deleted by request (issues #12, #13 and
+#15). Details: [firmware notes](docs/firmware.md), [MIDI protocol](docs/midi-protocol.md#files-on-the-machine).
+
+- n°83: after a received Sound, Beat or Project, the « Receiving » screen no longer swallows every note, controller,
+  pressure, pitch bend and Start / Continue / Stop until a panel key is pressed: the first of these messages acts and
+  closes the screen.
+- n°84: an option, off by default (CC 18 = 71 on, 7 off on the Remote Pad IN channel; CC 17 = 127 saves it): a pad
+  that has a MIDI channel (n°58) is also played by the notes received on that channel.
+- n°85: request `48` deletes one file of a user Sound, Beat or Project folder by its folder and name, answered with
+  a status message. Refused while the sequencer plays and outside the machine's main pages. A deleted file cannot
+  be brought back.
+- n°86: request `4B` refuses a file name that holds a backslash.
+- Test version 1.7.2.0-a holds the same changes with 1.7.1.0's number.
+- Proved in simulation. The test version was installed on the project's Tempest and tried there by hand over USB on
+  6 and 7 December 2026: the screen closing on the first note; a pad played from its channel with the option on and
+  silent with it off; a request with a backslash refused; one throw-away Sound, Beat and Project file deleted, the
+  listings and counts following, and the refusals (a Factory folder, a bad name, a missing file, the sequencer
+  playing, the Save / Load screen open, the « Receiving » screen up, which a controller or a note then closed). Not
+  tried: n°83 with Start; n°84 over DIN, on a « Fix » pad, the saved option, recording; n°85 from the System page on
+  a real file, with the machine's Sounds browser open on the folder. 1.7.2.0 itself was installed there on
+  7 December 2026: it reports its number, the folder counts are unchanged, a delete request for a missing file is
+  answered.
 
 ### [1.7.1.0] - 2026-11-28
 

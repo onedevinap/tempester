@@ -5,11 +5,16 @@
    listed sounds on the pads in order. Nothing is written here: « Write to the machine's beat » asks Rust to look at the
    machine's beat (`lib_kit_check`); what would be replaced is confirmed in the usual send dialog (lib-flow.js), and
    only the sounds change in the beat. The decisions are plain functions (`createKit`, `assign`, `ids`...) so that the
-   tests can drive them without a dialog. Loaded after lib-flow.js and lib-folders.js. */
+   tests can drive them without a dialog.
+   « Listen » (off at first): a sound selected in the list is played on the Tempest. Rust lends it the pad selected
+   on the machine (`lib_audition id`: the pad's own sound is kept, see machine/audition.rs) and puts the pad's sound
+   back when the dialog closes (`lib_audition_end`), before anything else is asked.
+   Loaded after lib-flow.js and lib-folders.js. */
 "use strict";
 window.Tempester = window.Tempester || {};
 window.Tempester.libkit = (function () {
-  const { el } = window.Tempester.kit;
+  const { el, errorText } = window.Tempester.kit;
+  const bridge = window.Tempester.bridge;
   const icons = window.Tempester.icons;
   const dialogs = window.Tempester.dialogs;
   const flow = window.Tempester.libflow;
@@ -19,7 +24,11 @@ window.Tempester.libkit = (function () {
   const KEEP = "_";
   const S = {
     title: "Kit builder",
-    lead: "Pick a sound per pad, then send them to the beat on Live. Only those pads change; the beat is backed up first if needed.",
+    lead: "Pick a sound per pad, then send them to the beat on Live. Only those pads change; the beat is backed up first if needed. With Listen on, a sound you select plays on the Tempest: it borrows the pad selected on the machine (Pad Function 16 Sounds), and that pad gets its own sound back when this closes.",
+    listenOff: "Listen: play the sound you select on the Tempest",
+    listenOn: "Stop listening",
+    listenText: "Listen",
+    heard: (name, pad) => "Playing " + name + " on pad " + (pad + 1) + ".",
     search: "Search sounds...",
     category: "Category",
     allCategories: "All categories",
@@ -37,6 +46,15 @@ window.Tempester.libkit = (function () {
     pads16: "16 pads",
     pads32: "32 pads",
   };
+
+  /* The open dialog's status line: Rust's answers reach it while the dialog is open (the bridge keeps its handlers). */
+  let heard = null;
+  bridge.on("lib_audition", (m) => {
+    if (heard) heard(m);
+  });
+  bridge.on("error", (m) => {
+    if (heard && m.during === "lib") heard({ error: errorText(m) });
+  });
 
   /* ---- the decisions ---------------------------------------------------------------------------------------- */
 
@@ -123,6 +141,28 @@ window.Tempester.libkit = (function () {
     const state = createKit(16);
     const view = { query: "", selected: null, filters: { category: "", tag: "", favourites: false } };
     const els = {};
+    const listening = { on: false, asked: false };
+
+    function listen(item) {
+      if (!listening.on) return;
+      listening.asked = true;
+      bridge.send("lib_audition", item.id);
+    }
+
+    function buildListen() {
+      const toggle = icons.button(
+        "play",
+        S.listenOff,
+        () => {
+          listening.on = !listening.on;
+          toggle.setAttribute("aria-pressed", String(listening.on));
+          toggle.setAttribute("aria-label", listening.on ? S.listenOn : S.listenOff);
+          toggle.setAttribute("data-tip", listening.on ? S.listenOn : S.listenOff);
+        },
+        { pressed: false, text: S.listenText },
+      );
+      return toggle;
+    }
 
     function listed() {
       return matching(sounds, view.query, view.filters);
@@ -189,6 +229,7 @@ window.Tempester.libkit = (function () {
       row.addEventListener("click", () => {
         view.selected = view.selected === item.id ? null : item.id;
         renderList();
+        if (view.selected === item.id) listen(item);
       });
       row.addEventListener("dragstart", (e) => {
         if (e.dataTransfer) e.dataTransfer.setData("text/plain", item.id);
@@ -270,6 +311,11 @@ window.Tempester.libkit = (function () {
     els.list = el("ul", { class: "dense kit-list", role: "listbox", "aria-label": S.list });
     els.grid = el("div", { class: "kit-grid" });
     els.count = el("p", { class: "kit-count", role: "status" });
+    els.heard = el("p", { class: "kit-count kit-heard", role: "status" });
+    heard = (m) => {
+      const item = m.error ? null : byId(m.id);
+      els.heard.textContent = m.error || S.heard(item ? item.display : "the sound", m.pad);
+    };
     renderList();
     renderGrid();
 
@@ -288,10 +334,13 @@ window.Tempester.libkit = (function () {
           clearAll(state);
           renderGrid();
         }),
+        el("span", { class: "grow" }),
+        buildListen(),
       ),
       buildFilters(),
       el("div", { class: "kit-cols" }, els.list, els.grid),
       els.count,
+      els.heard,
     ];
     const answer = await dialogs.ask({
       title: S.title,
@@ -306,6 +355,8 @@ window.Tempester.libkit = (function () {
         renderGrid();
       },
     });
+    heard = null;
+    if (listening.asked) bridge.send("lib_audition_end");
     if (answer === "write" && filled(state) > 0) flow.kitCheck(ids(state));
     return answer === "write" ? ids(state) : null;
   }

@@ -145,6 +145,7 @@ impl Machine {
         let Some(mode) = remote::pad_mode(status, controller, value) else {
             return false;
         };
+        self.pad_mode = Some(mode);
         self.emit(Event::new("pad_mode").with("mode", mode));
         true
     }

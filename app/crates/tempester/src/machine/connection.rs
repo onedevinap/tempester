@@ -160,6 +160,7 @@ impl Machine {
         self.release_held_keys();
         self.release_touched_ribbons();
         self.forget_remote();
+        self.forget_audition();
         self.announced = None;
         self.voice_words = None;
         self.dsi_identity = false;

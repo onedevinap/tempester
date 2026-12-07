@@ -5,7 +5,7 @@
 - Tempester OS is the official **Main OS 1.5.0.2** of the DSI Tempest with numbered patches (n°1, n°2a...) applied.
 - **Tempester Voice** does the same for the official **Voice OS 1.5** of the six sound chips. It is optional, from
   Tempester 1.6.7.0 on.
-- The latest releases are **Tempester OS 1.7.1.0** and **Tempester Voice 1.5.1.2**. Install the Main first.
+- The latest releases are **Tempester OS 1.7.2.0** and **Tempester Voice 1.5.1.2**. Install the Main first.
 - Every patch is a recipe applied to your own official file, checked by SHA-256.
 
 This page explains each version and each patch: the problem, what changes for you, how it was proved, whether it was
@@ -63,7 +63,9 @@ its own.
 
 **Which one?**
 
-- **1.7.1.0** is the latest release, with everything: 1.7.0.0 plus the files on the machine over SysEx (folder
+- **1.7.2.0** is the latest release, with everything: 1.7.1.0 plus MIDI acting again right after a received file,
+  pads that can listen on their own MIDI channel (an option) and one file of the machine deleted by request.
+- **1.7.1.0**: 1.7.0.0 plus the files on the machine over SysEx (folder
   listings, a file by name, the counts of every folder, a beat by number, a status after a received file).
   1.7.0.0 added the Sound of any beat and pad read or written over SysEx (requests `46` and `47`).
 - **1.5.6.0** is the corrections-only release: the bug fixes, the sound and beat requests and NRPN, without the 1.6
@@ -111,6 +113,8 @@ its own.
 | **1.7.0.0** a Sound by beat and pad over SysEx | 1.6.9.1 | n°74, 75 | **installed** (21 Nov) |
 | 1.7.1.0-a (test) | 1.7.0.0 | n°76-82 (its screens and request `43` show 1.7.0.0) | **installed** (28 Nov) |
 | **1.7.1.0** files on the machine over SysEx | 1.7.0.0 | n°76, 77, 78, 79, 80, 81, 82 | not installed |
+| 1.7.2.0-a (test) | 1.7.1.0 | n°83-86 (its screens and request `43` show 1.7.1.0) | **installed** (6 and 7 Dec) |
+| **1.7.2.0** MIDI after a reception, pads on their channel, a file deleted | 1.7.1.0 | n°83, 84, 85, 86 | **installed** (7 Dec) |
 
 What was checked on the machine for the later releases:
 
@@ -141,6 +145,12 @@ What was checked on the machine for the later releases:
   answered « not found »; the Sound folders listed and a sound fetched by name, the status after a stored sound, a
   beat by number; a Sound file with a 70-byte path refused. Not tried: DIN.
 - **1.7.1.0** (28 Nov), the same image with its own number: 1.7.1.0 itself was installed the same day and tried over USB with the sequencer playing: the version, the counts, two Sound folder listings, a beat by number and a sound fetched by name answered whole and the playback went on; a stored Sound file was written (status « done », read back identical) but stopped the playback, which started again normally with Play.
+- **1.7.2.0-a** (6 and 7 Dec), over USB, by hand: the « Receiving » screen closed on the first note after a sound
+  sent again; a pad played from its own channel with the option on, silent with it off; a `4B` with a backslash
+  refused; request `48` deleted one throw-away Sound, Beat and Project file (listing and counts followed) and
+  refused a Factory folder, a bad name, a missing file, a request while playing or with the Save / Load screen open.
+  Its first build refused every delete request (corrected, installed again on 7 Dec). 1.7.2.0 itself is not
+  installed yet.
 
 The test versions are kept so that each patch can be checked on its own.
 
@@ -191,6 +201,8 @@ The release that brought each change. Each release contains everything of the ea
 | A second full backup in the same power-on no longer stops the voices | 1.6.8.0 |
 | Pad settings page: each knob under the screen changes the value above it (they were mirrored) | 1.6.9.1 |
 | A Sound file sent over MIDI with a path longer than 63 bytes is refused | 1.7.1.0 |
+| After a received Sound, Beat or Project, the first note, controller or Start acts and closes the « Receiving » screen (they were ignored until a panel key) | 1.7.2.0 |
+| A file request (SysEx `4B`) whose name holds a backslash is refused | 1.7.2.0 |
 
 The Release cap exists because the official voices never end a release at 124-127.
 
@@ -229,6 +241,8 @@ The Release cap exists because the official voices never end a release at 124-12
 | The files of a Sound, Beat or Project folder listed (SysEx `49`) | 1.7.1.0 |
 | A Sound, Beat or Project file fetched by its name (SysEx `4B`) | 1.7.1.0 |
 | The number of files in every folder, in one answer (SysEx `4D`) | 1.7.1.0 |
+| Pads that also play from the notes received on their own MIDI channel (an option, CC 18) | 1.7.2.0 |
+| One file of a user Sound, Beat or Project folder deleted by its name (SysEx `48`) | 1.7.2.0 |
 
 Notes:
 
@@ -1117,6 +1131,58 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
   each. 11 deliberately wrong variants refused.
 - **On a machine**: tried with 1.7.1.0-a (28 Nov, USB): 36 counts answered.
 - **Limits**: the time the flash takes to read every folder is not simulated; the machine's main loop waits meanwhile.
+
+### n°83: MIDI acts again right after a received file
+
+- **Problem**: after a Sound, Beat or Project received over SysEx, the machine stays on its « Receiving » screen, and
+  that screen ignores every note, controller, channel pressure, pitch bend and Start / Continue / Stop until a panel
+  key is pressed (public issue #13).
+- **Effect**: once the reception is over, the first of these messages is handled as on the main pages and the screen
+  is left as its exit key leaves it. Nothing changes while a reception is in progress.
+- **Proof**: simulated with the firmware's own interface on its 35 screens and both cables: each message does what it
+  does on a machine that received nothing. 15 deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.2.0-a (6 and 7 Dec, USB): after a sound or a beat sent again, the screen closed on
+  the first note or controller (CC 14).
+- **Limits**: not tried with Start as the first message.
+
+### n°84: pads that listen on their own MIDI channel
+
+- **Problem**: a pad can send on a MIDI channel of its own (n°58) but could not be played from it (public issue #15).
+- **Effect**: an option, off by default. When it is on, a note, channel pressure or CC 1, 2, 11, 64 received on a
+  channel that is neither Remote Pad IN nor Synth IN plays the first pad that has that channel, chromatically from the
+  Synth Root Note, or at its own pitch for a « Fix » pad. On the Remote Pad IN channel, CC 18 = 71 turns the option
+  on, CC 18 = 7 turns it off, CC 17 = 127 saves it with the System settings. Option off: every message as before.
+- **Proof**: simulated on the 16 channels, DIN and USB: option off, identical to the version without the patch;
+  option on, the pad plays through the firmware's own Synth IN path. 44 deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.2.0-a (6 Dec, USB): a pad on channel 5 silent with the option off, played
+  chromatically with it on.
+- **Limits**: not tried over DIN, on a « Fix » pad, with the option saved, nor while recording in real time.
+
+### n°85: one file of the machine deleted by its name (SysEx `48`)
+
+- **Problem**: a file of the machine could only be deleted from its own Save / Load menu (public issue #12).
+- **Effect**: `F0 01 28 48 ff <28 name bytes> F7` deletes that file of a user folder (Sound folders `00`-`0D`, Beats
+  1-9, Projects 1-9; never Factory nor a root) as the menu's Delete does, and answers `F0 01 28 4F 48 <code> F7`: `00`
+  deleted, `01` folder not allowed, `02` no such file, `04` file-system error, `05` refused (the sequencer is not
+  stopped, or the machine is not on one of its main pages), `06` bad name. A deleted file cannot be brought back.
+  Byte layouts: [MIDI protocol](midi-protocol.md#files-on-the-machine).
+- **Proof**: simulated with the firmware's own file system on a modelled flash chip: the result equals the menu's own
+  Delete byte for byte, and every refusal comes before anything is written. 44 deliberately wrong variants refused.
+- **On a machine**: tried with 1.7.2.0-a (7 Dec, USB): one throw-away Sound, Beat and Project file deleted, the
+  listing and counts following; a Factory folder, a bad name, a missing file refused; refused while playing, with
+  the Save / Load screen open and while the « Receiving » screen is up. The first build of 1.7.2.0-a refused every
+  request (corrected).
+- **Limits**: how long the flash takes and what becomes of MIDI received meanwhile are not measured. Not tried: a
+  real file deleted from the System page, the machine's Sounds browser open on the folder. The app does not use
+  this request.
+
+### n°86: a file request refuses a backslash (SysEx `4B`)
+
+- **Problem**: the machine's file system reads a backslash as a folder separator, so a request `4B` with a backslash
+  in its name could answer a file of another folder.
+- **Effect**: such a request answers `F0 01 28 4F 4B 06 F7`.
+- **Proof**: simulated with n°85; every other `4B` as on 1.7.1.0.
+- **On a machine**: tried with 1.7.2.0-a (6 Dec, USB): refused.
 
 ## Tempester Voice
 

@@ -8,6 +8,7 @@
   store the Sound of any pad of any beat, without changing the selection.
 - **Files on the machine** (`49`, `4B`, `4C`, `4D` and a status after a received file, from 1.7.1.0): list the Sound,
   Beat and Project folders, fetch a file by name, count every folder, fetch one beat by number.
+  From 1.7.2.0, `48` deletes one file of a user folder by its name.
 - **NRPN** for every sound parameter, both ways.
 - **Remote panel**: keys, LEDs, encoders and knobs as CCs and NRPN.
 - **Reports** from the machine: beat-wide positions, FX ribbons, mixer and tempo values, the Pad Function mode.
@@ -71,6 +72,9 @@ Contents:
 | Request `49` (a folder listing): Sound folders; Beat and Project folders | 1.7.1.0 | n°78, n°80 |
 | Request `4B` (a file by name): Sound files; Beat and Project files | 1.7.1.0 | n°79, n°81 |
 | Request `4D` (the counts of every folder) | 1.7.1.0 | n°82 |
+| After a finished reception, the first message that is not a SysEx acts and closes the « Receiving » screen | 1.7.2.0 | n°83 |
+| Pads played from their own channel (option, CC 18 = 71 / 7) | 1.7.2.0 | n°84 |
+| Request `48` (one file of a user folder deleted by name); a `4B` name with a backslash refused | 1.7.2.0 | n°85, n°86 |
 
 From 1.6.8.0, at a second dump in the same power-on, Tempester Voice chips are re-aligned, and a DSI Voice chip
 already read answers an empty message ([Full backup](#full-backup)).
@@ -241,7 +245,8 @@ the machine cannot open answers `4F 49 04`.
 
 **One Sound file by name.** `F0 01 28 4B ff <28 bytes: the name, NUL-padded> F7` is answered with the `63` of
 `/S/<folder>/<name>`, exactly what the machine's Send Sound over MIDI sends. A name with a `/`, longer than 27
-bytes or with a byte above `7F` cannot be asked for (status `4F 4B 06`); not found: `4F 4B 02`.
+bytes or with a byte above `7F` cannot be asked for (status `4F 4B 06`); not found: `4F 4B 02`. From 1.7.2.0 a name
+with a backslash is refused the same way.
 
 **Beat and Project folders.** The same listing and the same request by name work on the Beat and Project folders,
 with these folder codes (`ff`):
@@ -269,6 +274,14 @@ files of each folder, two bytes each (`c >> 7`, `c & 0x7F`), in the code order a
 
 **One Beat by number.** `F0 01 28 4C nn F7` (`nn` 00-0F) is answered with the `5C nn` message of a project dump;
 above `0F`: `4F 4C 01`.
+
+**Deleting one file (1.7.2.0).** `F0 01 28 48 ff <28 bytes: the name, NUL-padded> F7` deletes that file of a user
+folder: `ff` `00`-`0D` (Sound), `11`-`19` (Beats 1-9) or `21`-`29` (Projects 1-9); never a Factory folder nor a root.
+The answer is `F0 01 28 4F 48 <code> F7`: `00` deleted, `01` folder not allowed, `02` no such file, `04` file-system
+error, `05` refused (the sequencer is not stopped, or the machine is not on one of its main pages: the Save / Load
+screens, the Edit menu, the « Receiving » screen and the Debug menu refuse), `06` bad name. A deleted file cannot be
+brought back. Ask the version with `43` first: a machine before 1.7.2.0 does not answer. Tried on the project's
+Tempest over USB on throw-away files; how long the machine takes is not measured.
 
 **Rules.** One request or file at a time: wait for its answer or status before the next. Requests are served from the
 machine's main loop; while a long answer is sent (a project) or every folder is counted, the main loop waits. The
@@ -601,6 +614,19 @@ in the beat being edited.
   hand. This replaces its usual route (Sequencer Out, Synth IN or Remote Pad OUT).
 - Values take effect at once. They are lost at power-off until CC 17 saves them.
 - To read the whole table: CC 15 = 0 to 31, one answer each.
+
+### Pads played from their channel (n°84, from 1.7.2.0)
+
+| Message | Meaning |
+|---|---|
+| `Bn 12 47` (CC 18 = 71) to the machine | option on: a pad whose value above is 1-32 is also played by what is received on its channel |
+| `Bn 12 07` (CC 18 = 7) to the machine | option off (the default): every message as before |
+
+- `n` = Remote Pad IN. CC 17 = 127 saves the option with the System settings.
+- Option on: a note, channel pressure or CC 1, 2, 11, 64 received on a channel that is neither Remote Pad IN nor
+  Synth IN plays the first pad that has that channel, chromatically from the Synth Root Note, or at its own pitch for
+  a « Fix » pad.
+- Tried on the project's Tempest over USB (one pad, option on and off); not over DIN, not saved, not while recording.
 
 ## Fine Quantize value
 

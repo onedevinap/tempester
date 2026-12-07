@@ -1,7 +1,7 @@
 /* The kit builder (lib-kit.js) and the export buttons of the Library, on the fake DOM (run by tools/test_app.sh):
    `node lib-kit.test.js <ui folder>`. The decisions (what goes on which pad, the 32 entries Rust takes), the dialog
    (select then click, drag and drop, 16 or 32 pads, Cancel sends nothing; the category, tag and favourites filters
-   narrow the list and what Fill takes) and the two-step flow with Rust (check,
+   narrow the list and what Fill takes; Listen plays a selected sound on a lent pad and gives it back) and the two-step flow with Rust (check,
    then apply with the token the check returned, never when the plan is declined). lib-kit-counter-proof.js runs these
    checks on copies with one behaviour broken: they must fail there. */
 "use strict";
@@ -215,6 +215,58 @@ async function checkDialog(env) {
   assert.strictEqual(env.sent.length, sentCount, "declined: nothing is applied");
 }
 
+/* Listen: off at first; on, a sound that gets selected is played (Rust finds the pad); Rust's answer and its refusal
+   show in the dialog; closing puts the pad's sound back before the kit is checked, and only when a pad was lent. */
+async function checkListen(env) {
+  const libkit = env.window.Tempester.libkit;
+  const labelled = (root, start) => all(root).find((n) => (n.attrs["aria-label"] || "").startsWith(start));
+  const start = env.sent.length;
+  const said = [];
+  playUser(env, (root) => {
+    const rows = () => byClass(root, "kit-sound");
+    const status = () => textOf(byClass(root, "kit-heard")[0]);
+    rows()[0].fire("click");
+    assert.strictEqual(env.sent.length, start, "Listen is off at first: a selection sends nothing");
+    const toggle = labelled(root, "Listen:");
+    toggle.fire("click");
+    assert.strictEqual(toggle.attrs["aria-pressed"], "true");
+    assert.strictEqual(toggle.attrs["aria-label"], "Stop listening");
+    rows()[1].fire("click");
+    rows()[1].fire("click"); // deselected: nothing to hear
+    rows()[2].fire("click");
+    rows()[3].fire("dragstart", { dataTransfer: { setData() {} } });
+    env.receive({ event: "lib_audition", id: "s3", pad: 4 });
+    said.push(status());
+    env.receive({ event: "error", during: "lib", code: "none", message: "set Pad Function to 16 Sounds" });
+    said.push(status());
+    env.receive({ event: "error", during: "fetch_sound", code: "none", message: "elsewhere" });
+    said.push(status());
+    byClass(root, "kit-pad")[0].fire("click");
+    return "write";
+  });
+  await libkit.open(SOUNDS);
+  assert.deepStrictEqual(Array.from(env.sent).slice(start), [
+    "lib_audition\ts2",
+    "lib_audition\ts3",
+    "lib_audition_end",
+    "lib_kit_check\t" + KEEP32({ 0: "s4" }),
+  ]);
+  assert.deepStrictEqual(said, [
+    "Playing Sound 3 on pad 5.",
+    "set Pad Function to 16 Sounds",
+    "set Pad Function to 16 Sounds",
+  ]);
+  env.receive({ event: "lib_audition", id: "s3", pad: 4 }); // a late answer finds no dialog: nothing breaks
+
+  const before = env.sent.length;
+  playUser(env, (root) => {
+    labelled(root, "Listen:").fire("click");
+    return "cancel";
+  });
+  await libkit.open(SOUNDS);
+  assert.strictEqual(env.sent.length, before, "no pad was lent: nothing to put back");
+}
+
 async function checkExport(env) {
   const root = env.roots.library;
   const exportButton = "Export Live's beat as MIDI";
@@ -253,8 +305,9 @@ async function checkExport(env) {
   checkFilters(env.window.Tempester.libkit);
   await checkDialog(env);
   await checkFilterDialog(env);
+  await checkListen(env);
   await checkExport(env);
-  console.log("ok: kit model, filters, dialog, two-step flow, export buttons");
+  console.log("ok: kit model, filters, dialog, listen, two-step flow, export buttons");
 })().catch((e) => {
   console.error(e.stack || e);
   process.exit(1);

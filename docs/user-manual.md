@@ -1,6 +1,6 @@
 # Tempester user manual
 
-This manual covers the Tempester app 0.1.11, the Tempester Control plugin, and how to install Tempester OS.
+This manual covers the Tempester app 0.1.12, the Tempester Control plugin, and how to install Tempester OS.
 
 What each firmware release changes: [firmware](firmware.md). The exact MIDI messages: [MIDI protocol](midi-protocol.md).
 Screenshots show the app with example data.
@@ -166,8 +166,8 @@ right (the machine). One selector at the top, **Sounds | Beats | Projects**, cho
 shows two counts, **Computer** (the items of that kind in your library) and **Tempest** (the files in the machine's
 folders, from Tempester 1.7.1.0; « ? » while not connected or not known, a « + » when a folder could not be counted
 exactly). Each pane has a
-search box, a column of folders with their counts, and a list with check boxes. On the Tempest side, the box at the top
-of the list checks every file shown (the search narrows them), or unchecks them. A last column says whether each item is
+search box, a column of folders with their counts, and a list with check boxes. Above each list, a line
+gives the count and two buttons: **Check all shown** (the search narrows them) and **Uncheck all**. A last column says whether each item is
 also on the other side (**On the Tempest** on the left: yes, no, Live, not checked; **On the computer** on the right);
 its tooltip says how that was decided (by content when both sides know it, by name otherwise).
 The **journal** at the bottom shows the last thing the library did; its button opens every message.
@@ -274,6 +274,20 @@ The Kit button of the Computer pane's toolbar. Needs a connection and Tempester 
 1. Put library sounds on the pads (16 or 32). Select a sound then click a pad, or drag it onto the pad. The search
    reads names, Sound Types, folders and tags; the **Category** and **Tag** menus and **Favourites only** narrow the
    list as in the Library. **Fill** puts the listed sounds on the pads in order.
+   - **Listen** (off at first): while it is on, a sound you select in the list plays on the Tempest. The machine can
+     only play a sound from a pad, so the app borrows **the pad selected on the machine**: it keeps that pad's own
+     sound, loads yours, plays the pad, and puts the pad's sound back when the dialog closes. Nothing is saved on the
+     machine. To listen on another pad, select it on the Tempest: the app gives the first pad its sound back and
+     borrows the new one.
+   - Listen needs **Pad Function 16 Sounds** on the Tempest and a Tempester OS that reports it (1.6.4.0 or later,
+     Remote Pad OUT on); otherwise the app refuses and says so. The very first sound takes a moment longer: the app
+     reads the beat to find which pad is selected. While you listen the machine shows its Pads screen: after it
+     receives a sound it waits on a « Receiving » screen that ignores notes, and the app leaves it with the Pads key.
+     If the connection is lost while a pad is borrowed, the pad keeps
+     the last sound heard: reload the beat on the machine.
+   - Tried on the project's Tempest over USB (6 December 2026, by hand, message by message): the sound lent, read
+     back, played and given back, the beat identical afterwards. **Not tried**: from the app's window, the DIN cable,
+     giving a pad back after another one was selected.
 2. **Send to Live...** fetches the current beat and says what would be replaced. If the library does
    not hold that beat yet, it is saved first as an automatic backup.
 3. Confirm. Only the sounds of the chosen pads change; the beat's events and settings are kept.

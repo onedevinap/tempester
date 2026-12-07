@@ -105,6 +105,12 @@ pub enum LibCommand {
     KitCheck {
         sounds: Vec<Option<String>>,
     },
+    /// Plays the sound `id` on the pad selected on the machine, which lends that pad to the listening.
+    Audition {
+        id: String,
+    },
+    /// Puts the lent pad's own sound back.
+    AuditionEnd,
     /// Writes the kit after the user confirmed what the check said; `machine` is the hash it saw.
     KitApply {
         sounds: Vec<Option<String>>,
@@ -475,6 +481,16 @@ pub fn parse(name: &str, args: &[&str]) -> Result<LibCommand, CommandError> {
                 id: line.id(0, true)?,
             })
         }
+        "lib_audition" => {
+            line.expect(1)?;
+            Ok(LibCommand::Audition {
+                id: line.id(0, false)?,
+            })
+        }
+        "lib_audition_end" => {
+            line.expect(0)?;
+            Ok(LibCommand::AuditionEnd)
+        }
         "lib_kit_check" => {
             line.expect(1)?;
             Ok(LibCommand::KitCheck {
@@ -721,6 +737,26 @@ mod tests {
         assert_eq!(sounds[0].as_deref(), Some("ab12"));
         assert_eq!(sounds[1], None);
         assert_eq!(sounds[31].as_deref(), Some("c-3"));
+    }
+
+    #[test]
+    fn test_parse_when_audition_is_asked_returns_the_item_or_an_error() {
+        assert_eq!(
+            run("lib_audition\tabc123"),
+            Ok(LibCommand::Audition {
+                id: "abc123".into()
+            })
+        );
+        assert_eq!(run("lib_audition_end"), Ok(LibCommand::AuditionEnd));
+        for bad in [
+            "lib_audition",
+            "lib_audition\tabc123\t1",
+            "lib_audition\t../x",
+            "lib_audition\t",
+            "lib_audition_end\t1",
+        ] {
+            assert!(run(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

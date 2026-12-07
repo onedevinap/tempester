@@ -4,8 +4,8 @@
 
 - Every firmware change is proved before any install: static checks, and for most changes a simulation of the
   machine's own code, with counter-proofs.
-- Every Tempester OS and Tempester Voice release was installed on one real Tempest, over USB. It now runs Main 1.7.1.0-a
-  (the test build of 1.7.1.0) and Voice 1.5.1.2.
+- Every Tempester OS and Tempester Voice release was installed on one real Tempest, over USB. It now runs Main 1.7.2.0
+  and Voice 1.5.1.2.
 - Not tested yet: Linux with a machine, Windows beyond the app's start and one OS update reported by a user, the
   plugin loaded in a DAW, the DIN cable, and going back to the official OS. The full list is [below](#not-verified).
 
@@ -110,7 +110,7 @@ app's tests.
 ## Verified on a real machine
 
 One Tempest, over USB, each installation with the author's go. Each version replaced the previous one. The machine now
-runs Tempester 1.7.1.0-a (the test build of 1.7.1.0, the same image with 1.7.0.0's number), with Tempester Voice
+runs Tempester 1.7.2.0-a (the test build of 1.7.2.0, the same image with 1.7.1.0's number), with Tempester Voice
 1.5.1.2 on its six voice chips.
 
 How the installs were sent:
@@ -181,6 +181,19 @@ Release by release:
   machine earlier; a missing name answered `4F 4B 02`; `49` and `4B` on the Sound folders, the status after a stored
   Sound file and `4C` answered as simulated; a Sound file with a 70-byte path was refused (`4F 63 06`). Not tried: DIN.
 - **1.7.1.0** (28 Nov): 1.7.1.0 itself was installed the same day and tried over USB with the sequencer playing: the version, the counts, two Sound folder listings, a beat by number and a sound fetched by name answered whole and the playback went on; a stored Sound file was written (status « done », read back identical) but stopped the playback, which started again normally with Play.
+- **1.7.2.0-a** (6 and 7 Dec), the test build of 1.7.2.0: installed over USB, twice (its first build refused every
+  delete request, a fault of the patch found on the machine and corrected; nothing was deleted). Tried by hand over
+  USB: after a sound sent again to the machine, the « Receiving » screen closed on the first note; a pad given
+  channel 5 was silent on that channel with the option off and played chromatically with it on (CC 18 = 71 / 7);
+  a request `4B` with a backslash answered `4F 4B 06`; with the sequencer stopped and a page at rest, request `48`
+  answered `01` for a Factory folder, `06` for a name with a `/`, `02` for a missing name, then `00` for one
+  throw-away Sound, Beat and Project file (the listing and the counts followed, nothing else changed); it answered
+  `05` while the sequencer played, with the Save / Load screen open and while the « Receiving » screen was up
+  (after a sound and after a beat sent again), then `02` once a CC 14 or a note had closed that screen. Not tried:
+  the first message being Start; the pad option over DIN, on a « Fix » pad, saved, while recording; a real file
+  deleted from the System page, the machine's Sounds browser open on that folder. 1.7.2.0 itself (the same image
+  with its own number) was installed on 7 December 2026: its number reported, the folder counts unchanged, a
+  delete request for a missing file answered.
 
 **Why the last flash page is left out of the comparison**
 

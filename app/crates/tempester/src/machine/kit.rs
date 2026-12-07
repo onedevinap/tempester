@@ -104,6 +104,8 @@ impl Machine {
     /// The machine's current beat, with its facts (the hash is the token of the apply step).
     fn machine_beat(&mut self) -> Result<(BeatData, Facts), AppError> {
         self.idle_session()?;
+        // A pad lent for listening gets its own sound back first: the kit must not keep a sound that was only heard.
+        self.audition_end()?;
         let beat = self.query_beat()?;
         let facts = inspect(Kind::Beats, &beat.message, "machine")?;
         Ok((beat, facts))

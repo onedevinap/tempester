@@ -1,0 +1,37 @@
+{
+ "format": "tempester-recipe/1",
+ "name": "Tempester n°86: request 4B (one file by name) refuses a backslash in the name: the driver's path parser splits a path at a backslash as at a slash, so such a name reached a file of another folder (needs n°74, n°79, n°81)",
+ "image": "Main 1.5.0.2",
+ "input_sha256": "86aaf7ca41be60140f11dd4fed84bffed2590746dcb267d4e9947128974336be",
+ "explanation": "n°79 / n°81 refuse a slash in the name of request F0 01 28 4B ff <28 name bytes> F7 so that no request leaves the folder its code names. The file system's path parser also takes a backslash for a separator: a name such as ..\\User 2\\X asked in User 1 answered the file X of User 2 (read only). After: a 4B whose name holds a backslash before its 0 answers F0 01 28 4F 4B 06 F7 (bad name, the code a slash gets), before the request's handler runs and without any file-system call, whatever its folder byte (1.7.1.0 answered 01 first for a folder byte out of range). A backslash after the name's 0 is ignored, as those bytes always were. Every other 4B and every other command run as before. n°79 and n°81 are released and stay as they are: the check is made ahead of them, where the command byte is read before a command with data bytes is executed (one call replaced by a jump to a piece of that routine in free flash); for 4B it looks at the 28 name bytes still in the received SysEx ring, without consuming them. No RAM. Proof: tools/sim_file_delete.py. Docs/analyses/study-file-delete.md.",
+ "commands": {
+  "F0 01 28 4B ff <28 name bytes> F7": "as n°79 / n°81; a backslash in the name: F0 01 28 4F 4B 06 F7"
+ },
+ "edits": [
+  {"at": "0x9d05ffa8", "j": "0x9d07e9f8", "why": "j [address] ; was \"jal [address]\" ([routine]); delay slot \"sw s0,0x10(sp)\" kept"},
+  {"at": "0x9d07e9f8", "word": "6c808293", "why": "lbu v0,-0x7f94(gp) ; the command byte: what the replaced call returned"},
+  {"at": "0x9d07e9fc", "word": "4b000824", "why": "li t0,0x4b"},
+  {"at": "0x9d07ea00", "word": "0e004814", "why": "bne v0,t0,[address]"},
+  {"at": "0x9d07ea04", "word": "00000000", "why": "nop"},
+  {"at": "0x9d07ea08", "word": "72809097", "why": "lhu s0,-0x7f8e(gp) ; the ring's read index: the folder byte"},
+  {"at": "0x9d07ea0c", "word": "01001026", "why": "addiu s0,s0,0x1"},
+  {"at": "0x9d07ea10", "jal": "0x9d05fe98", "why": "jal [address] ; the ring byte at that index"},
+  {"at": "0x9d07ea14", "word": "ff3f0432", "why": "andi a0,s0,0x3fff ; the ring's size; never acts here (both indices restart from 0 at each SysEx start)"},
+  {"at": "0x9d07ea18", "word": "07004010", "why": "beq v0,zero,[address] ; the name's 0: the bytes after it are ignored by the handlers"},
+  {"at": "0x9d07ea1c", "word": "5c000824", "why": "li t0,0x5c"},
+  {"at": "0x9d07ea20", "word": "08004810", "why": "beq v0,t0,[address]"},
+  {"at": "0x9d07ea24", "word": "72808997", "why": "lhu t1,-0x7f8e(gp)"},
+  {"at": "0x9d07ea28", "word": "23480902", "why": "subu t1,s0,t1 ; name bytes looked at"},
+  {"at": "0x9d07ea2c", "word": "1c00292d", "why": "sltiu t1,t1,0x1c ; 28"},
+  {"at": "0x9d07ea30", "word": "f6ff2015", "why": "bne t1,zero,[address]"},
+  {"at": "0x9d07ea34", "word": "00000000", "why": "nop"},
+  {"at": "0x9d07ea38", "word": "4b000224", "why": "li v0,0x4b"},
+  {"at": "0x9d07ea3c", "j": "0x9d05ffb0", "why": "j [address] ; back into [routine], the command in v0"},
+  {"at": "0x9d07ea40", "word": "00000000", "why": "nop"},
+  {"at": "0x9d07ea44", "word": "4b000424", "why": "li a0,0x4b"},
+  {"at": "0x9d07ea48", "jal": "0x9d07c164", "why": "jal 0x9d07c164 ; STATUS: F0 01 28 4F 4B 06 F7"},
+  {"at": "0x9d07ea4c", "word": "06000524", "why": "li a1,0x6 ; bad name"},
+  {"at": "0x9d07ea50", "j": "0x9d060078", "why": "j [address] ; [routine]'s exit (it reloads ra and s0, then [routine])"},
+  {"at": "0x9d07ea54", "word": "00000000", "why": "nop"}
+ ]
+}

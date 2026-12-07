@@ -38,9 +38,10 @@
 #      their counter-proofs, which declare exactly the new recipes they prove (sims_line2 in tools/verify_simulations.sh);
 #   2c. the additions admitted to the frozen line (a 1.x later than 1.6.9.0, each admitted by its own row of
 #      versions/frozen.tsv: 1.6.9.1, refs/adr/004-1691-correction.md; 1.7.0.0-a and 1.7.0.0,
-#      refs/adr/005-1700-indexed-sysex.md; 1.7.1.0-a and 1.7.1.0, refs/adr/007-171-files-on-the-machine.md): its image
-#      differs from its declared base (1.6.9.1: 1.6.9.0; 1.7.0.0-a and 1.7.0.0: 1.6.9.1; 1.7.1.0-a and 1.7.1.0: 1.7.0.0)
-#      by the words of its declared
+#      refs/adr/005-1700-indexed-sysex.md; 1.7.1.0-a and 1.7.1.0, refs/adr/007-171-files-on-the-machine.md; 1.7.2.0-a
+#      and 1.7.2.0, refs/adr/008-172-test-build.md): its image differs from its declared base (1.6.9.1: 1.6.9.0;
+#      1.7.0.0-a and 1.7.0.0: 1.6.9.1; 1.7.1.0-a and 1.7.1.0: 1.7.0.0; 1.7.2.0-a and 1.7.2.0: 1.7.1.0) by the words
+#      of its declared
 #      fix recipes and the version digits only (line_diff.py --correction; tools: 1.6.8.0's image as the base, an
 #      altered word, the base's image as the version, a recipe it does not list as the fix, 2.0.0.0 as a correction
 #      each refused), and its fix's simulations with their counter-proofs (sims_line1fix);
@@ -272,24 +273,27 @@ EOF
 done < "$T/line2.tsv"
 simulations line2
 
-echo "2c. additions admitted to the frozen line (each with its own row of versions/frozen.tsv: refs/adr/004-1691-correction.md, refs/adr/005-1700-indexed-sysex.md, refs/adr/007-171-files-on-the-machine.md)"
+echo "2c. additions admitted to the frozen line (each with its own row of versions/frozen.tsv: refs/adr/004-1691-correction.md, refs/adr/005-1700-indexed-sysex.md, refs/adr/007-171-files-on-the-machine.md, refs/adr/008-172-test-build.md)"
 # The fix recipes each one declares: its image differs from its base by their words and the version digits only.
 correction_fixes() {
   case "$1" in
     1.6.9.1) echo "patch/pad_settings_knob_order.json" ;;
     1.7.0.0-a | 1.7.0.0) echo "patch/indexed_sound_store.json patch/indexed_sysex.json" ;;
     1.7.1.0-a | 1.7.1.0) echo "patch/beat_project_file_request.json patch/beat_project_folder_list.json patch/beat_request_status.json patch/folder_counts.json patch/sound_file_request.json patch/sound_folder_list.json patch/sysex_path_clamp.json" ;;
+    1.7.2.0-a | 1.7.2.0) echo "patch/file_delete_request.json patch/file_request_no_backslash.json patch/pad_channel_in.json patch/receiving_screen_passthrough.json" ;;
     *) return 1 ;;
   esac
 }
 # Its base: 1.6.9.1 = 1.6.9.0 + n°69 (ADR 004); 1.7.0.0-a and 1.7.0.0 = 1.6.9.1 + n°74 / n°75 (ADR 005), the release
 # with its own version digits; 1.7.1.0-a = 1.7.0.0 + n°76-n°82 (ADR 007), 1.7.0.0's digits kept, and the release
-# 1.7.1.0 = the same with its own digits.
+# 1.7.1.0 = the same with its own digits; 1.7.2.0-a = 1.7.1.0 + n°83-n°86 (ADR 008), 1.7.1.0's digits kept, and the
+# release 1.7.2.0 = the same with its own digits.
 correction_base() {
   case "$1" in
     1.6.9.1) echo 1.6.9.0 ;;
     1.7.0.0-a | 1.7.0.0) echo 1.6.9.1 ;;
     1.7.1.0-a | 1.7.1.0) echo 1.7.0.0 ;;
+    1.7.2.0-a | 1.7.2.0) echo 1.7.1.0 ;;
     *) return 1 ;;
   esac
 }

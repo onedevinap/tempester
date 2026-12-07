@@ -1,7 +1,7 @@
 /* The Tempest pane of the Library page, built like the Computer pane: a header with a search box, a folder column
    (first « Live », what the machine plays now; then its folders, kept after power-off), and the files of the open
-   folder with check boxes and a mark saying whether each one is also in the library; the box of the column head
-   checks every file shown (those the search keeps), or unchecks them. Opening a folder lists it
+   folder with check boxes and a mark saying whether each one is also in the library; above them, as in the Computer
+   pane, the count and two buttons: check every file shown (those the search keeps), uncheck all. Opening a folder lists it
    (lib-machine.js). The folder column shows how many files each folder holds, from one request for all of them
    (Tempester 1.7.1.0), asked when the pane is shown, when the kind changes and when the Tempest gets connected
    after the pane was shown. Live shows the machine's current item
@@ -10,6 +10,7 @@
 window.Tempester = window.Tempester || {};
 window.Tempester.libtempest = (function () {
   const { el } = window.Tempester.kit;
+  const icons = window.Tempester.icons;
   const kit = window.Tempester.kit;
   const F = window.Tempester.libfolders;
   const moves = window.Tempester.libmoves;
@@ -28,6 +29,7 @@ window.Tempester.libtempest = (function () {
     cannot: "can't fetch",
     cannotHow: "Its name has a character the Tempest can't send.",
     checkAll: "Check all shown",
+    uncheckAll: "Uncheck all",
   };
 
   /* `libraryItems(kind)`: the Computer pane's items, for the « On the computer » marks. */
@@ -122,7 +124,7 @@ window.Tempester.libtempest = (function () {
       box.checked = !!state.checked[i];
       box.addEventListener("change", () => {
         state.checked[i] = box.checked;
-        syncCheckAll();
+        renderBar();
         told();
       });
       const mark = entry.requestable
@@ -150,15 +152,24 @@ window.Tempester.libtempest = (function () {
         .filter((i) => i >= 0);
     }
 
-    /* The head's box: checked when every file it would check is checked, off when there is none. */
-    function syncCheckAll() {
-      const shown = fetchableShown();
-      els.checkAll.disabled = !shown.length;
-      els.checkAll.checked = shown.length > 0 && shown.every((i) => state.checked[i]);
+    /* The bar's count and buttons, as in the Computer pane; Live has one item, always taken: nothing to check. */
+    function renderBar() {
+      const l = current();
+      const listed = state.folder !== F.LIVE && l && l !== "waiting";
+      const count = checkedCount();
+      els.count.textContent = listed ? l.names.length + " in " + state.folder + (count ? " - " + count + " checked" : "") : "";
+      els.checkAll.disabled = !fetchableShown().length;
+      els.clear.disabled = !count;
     }
 
-    function checkAllShown(on) {
-      for (const i of fetchableShown()) state.checked[i] = on;
+    function checkAllShown() {
+      for (const i of fetchableShown()) state.checked[i] = true;
+      renderList();
+      told();
+    }
+
+    function uncheckAll() {
+      state.checked = [];
       renderList();
       told();
     }
@@ -173,7 +184,7 @@ window.Tempester.libtempest = (function () {
             ? l.names.map(listingRow).filter((r, i) => !query || l.names[i].name.toLowerCase().includes(query))
             : [];
       els.list.replaceChildren(...rows);
-      syncCheckAll();
+      renderBar();
       const text = note(l, rows);
       els.note.textContent = text;
       els.note.hidden = !text;
@@ -213,12 +224,15 @@ window.Tempester.libtempest = (function () {
       els.folderTitle = el("span", {});
       els.list = el("div", { class: "lib-list dense tempest", "aria-label": "Files on the Tempest" });
       els.note = el("p", { class: "lib-empty mid", hidden: true });
-      els.checkAll = el("input", { type: "checkbox", "aria-label": S.checkAll, title: S.checkAll });
-      els.checkAll.addEventListener("change", () => checkAllShown(els.checkAll.checked));
+      els.count = el("span", { class: "count", role: "status" });
+      els.checkAll = icons.button("select-all", S.checkAll, checkAllShown);
+      els.clear = icons.button("close", S.uncheckAll, uncheckAll);
+      const bar = el("div", { class: "toolbar lib-bar" }, els.count, el("span", { class: "grow" }), els.checkAll, els.clear);
       const main = el(
         "div",
         { class: "lib-pane-main" },
-        el("div", { class: "lib-listwrap" }, el("div", { class: "lib-head tempest" }, el("span", { class: "col-check" }, els.checkAll), els.folderTitle, el("span", {}, "On the computer")), els.list, els.note),
+        bar,
+        el("div", { class: "lib-listwrap" }, el("div", { class: "lib-head tempest" }, el("span", {}), els.folderTitle, el("span", {}, "On the computer")), els.list, els.note),
         el("div", { class: "lib-live" }, ...Object.values(live)),
       );
       machine.onChange(render);

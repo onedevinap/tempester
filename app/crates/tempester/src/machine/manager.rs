@@ -71,6 +71,8 @@ impl Machine {
                 mode,
             } => self.project_send(&id, version, &machine, mode),
             LibCommand::ExportMidi { id } => self.export_midi(&id),
+            LibCommand::Audition { id } => self.audition(&id),
+            LibCommand::AuditionEnd => self.audition_end(),
             LibCommand::KitCheck { sounds } => self.kit_check(&sounds),
             LibCommand::KitApply { sounds, machine } => self.kit_apply(&sounds, &machine),
             LibCommand::ProjectCancel => self.project_cancel(),

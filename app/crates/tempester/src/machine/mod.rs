@@ -6,6 +6,7 @@
 //! `manager` (the library manager: duplicate check, review, item actions, sending an item), `machine_folders`, `machine_fetch`, `machine_counts` (the machine's folders: listing, fetching by name, counts; `store_file` the other way), `kit` (library sounds onto the pads of the machine's beat), `midi_export` (a beat as a Standard MIDI File), `backup`, `full_backup` (the n°62 full machine backup: request, checks, dated folder), `project`, `project_send` (a whole project back to the machine), `os_update`, `os_verify` (read the installed OS back from the machine), `play` (pads, clock master), `pad_map` (the machine's note of each pad: kept, edited, learned from the machine), `sequencer` (Euclidean and probability sequencer on the clock thread), `remote_panel` (keys, LEDs, controls of the 1.6.0.0 remote panel), `perform` (beat-wide positions, FX ribbons, play probability of 1.6.2.0 / 1.6.3.0), `announce` (the exact Tempester version, n°39, and the Pad Function mode, n°40), `editor` (the Panel page's editing tools: history, A/B, variations, MIDI learn), `monitor` (every message in and out, for the Machine page); `connector` and `fake_machine` stand in for real ports.
 
 mod announce;
+mod audition;
 mod backup;
 mod beat;
 pub mod connection;
@@ -150,6 +151,10 @@ pub struct Machine {
     /// The answers awaited for n°58 and the read in progress (`pad_channel`).
     pad_channels: pad_channel::Link,
     remote: RemoteState,
+    /// The Pad Function the machine reported last (n°40), until the port closes.
+    pad_mode: Option<u8>,
+    /// The pad lent to the kit builder for listening (`audition.rs`).
+    audition: Option<audition::Audition>,
     /// The exact version the machine announced (n°39), until the port closes or an OS update starts.
     announced: Option<TempesterVersion>,
     /// The version word of each Voice chip as the Main reported it (n°64, message `45` after the version reply).
@@ -206,6 +211,8 @@ impl Machine {
             beat_wide_in: BeatWideReader::default(),
             pad_channels: pad_channel::Link::default(),
             remote: RemoteState::Unknown,
+            pad_mode: None,
+            audition: None,
             announced: None,
             voice_words: None,
             dsi_identity: false,

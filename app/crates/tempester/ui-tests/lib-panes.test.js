@@ -114,7 +114,10 @@ const tempestRows = (env) => withClass(pane(env, "tempest"), "lib-row");
 const computerRows = (env) => withClass(pane(env, "computer"), "lib-row");
 const isBox = (n) => n.attrs.type === "checkbox";
 const tempestBoxes = (env) => tempestRows(env).map((row) => all(row).find(isBox));
-const checkAll = (env) => all(withClass(pane(env, "tempest"), "lib-head")[0]).find(isBox);
+const barButton = (env, label) => all(pane(env, "tempest")).find((n) => n.attrs && n.attrs["aria-label"] === label);
+const checkAll = (env) => barButton(env, "Check all shown");
+const uncheckAll = (env) => barButton(env, "Uncheck all");
+const tempestCount = (env) => textOf(withClass(pane(env, "tempest"), "count")[0]);
 const tick_ = (box, on) => ((box.checked = on), box.fire("change"));
 const hint = (env, which) => textOf(env.byId["lib-" + which + "-hint"]);
 const kind = (env, label) =>
@@ -238,29 +241,29 @@ async function checkStore(env) {
   box(0).fire("click", {});
 }
 
-/* The box of the column head: every file shown that can be fetched, and only those; it follows the rows' boxes. */
+/* The bar above the files, as in the Computer pane: check every file shown that can be fetched, uncheck all. */
 function checkCheckAll(env) {
   const checked = () => tempestBoxes(env).map((b) => b.checked);
-  assert.strictEqual(checkAll(env).getAttribute("aria-label"), "Check all shown");
-  assert.ok(!checkAll(env).disabled && !checkAll(env).checked, "a listed folder: offered, nothing checked yet");
-  tick_(checkAll(env), true);
+  assert.ok(!checkAll(env).disabled && uncheckAll(env).disabled, "a listed folder: check all offered, nothing to uncheck");
+  assert.strictEqual(tempestCount(env), "3 in Kicks");
+  checkAll(env).click();
   assert.deepStrictEqual(checked(), [true, false, true], "a name that cannot be fetched is left out");
-  assert.ok(checkAll(env).checked);
+  assert.strictEqual(tempestCount(env), "3 in Kicks - 2 checked");
   tick_(tempestBoxes(env)[0], false);
-  assert.ok(!checkAll(env).checked, "one row unchecked: the head's box is no longer checked");
-  tick_(checkAll(env), true);
-  tick_(checkAll(env), false);
+  assert.strictEqual(tempestCount(env), "3 in Kicks - 1 checked", "the count follows the rows' boxes");
+  assert.ok(!uncheckAll(env).disabled);
+  uncheckAll(env).click();
   assert.deepStrictEqual(checked(), [false, false, false], "unchecked: all of them");
+  assert.ok(uncheckAll(env).disabled);
   assert.strictEqual(hint(env, "fetch"), "nothing checked");
   const search = withClass(pane(env, "tempest"), "lib-search")[0];
   search.value = "kick c";
   search.fire("input");
-  tick_(checkAll(env), true);
+  checkAll(env).click();
   search.value = "";
   search.fire("input");
   assert.deepStrictEqual(checked(), [false, false, true], "only the files the search keeps");
-  assert.ok(!checkAll(env).checked, "not all of the folder");
-  tick_(checkAll(env), true);
+  checkAll(env).click();
 }
 
 async function checkFetchFolder(env) {
