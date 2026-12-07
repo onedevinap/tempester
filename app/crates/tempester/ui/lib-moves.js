@@ -1,6 +1,7 @@
 /* What is on both sides of the Library page and what a move between them would do, with no DOM. An item is matched
    by content (the hash) when both sides know it, by name otherwise, and every mark says which in its tooltip. Store
-   (→) and Fetch (←) are described by `storePlan` and `fetchPlan`, whose hints are the captions under the buttons.
+   (→) and Fetch (←) are described by `storePlan` and `fetchPlan`, whose hints are the captions under the buttons;
+   « Delete from the Tempest » by `deletePlan` and the lines of its confirmation by `deleteLines`.
    Loaded after lib-folders.js. */
 "use strict";
 window.Tempester = window.Tempester || {};
@@ -71,5 +72,40 @@ window.Tempester.libmoves = (function () {
     return { ready: true, mode: "folder", folder: left, hint: checkedCount + " → " + left };
   }
 
-  return { onMachine, inLibrary, storePlan, fetchPlan };
+  const DELETE_NAMES_SHOWN = 8;
+
+  /* « Delete from the Tempest »: the files checked in the folder open on the right. `gate` = {on, why}: whether the
+     Tempest's OS has the request (Tempester 1.7.2.0), else why not. Never Live (it has no file), never Factory nor
+     the top level (the Tempest refuses them). `hint` says why the button is off, or what it will do. */
+  function deletePlan(right, count, gate, connected, busy) {
+    if (!gate.on) return { ready: false, hint: gate.why };
+    if (right === F.LIVE) return { ready: false, hint: "Live has no file to delete: open a folder" };
+    if (F.READ_ONLY.includes(right)) return { ready: false, hint: right + " is read-only" };
+    if (!connected) return { ready: false, hint: "connect the Tempest" };
+    if (busy) return { ready: false, hint: "the Tempest is deleting" };
+    if (!count) return { ready: false, hint: "check the files to delete" };
+    return { ready: true, hint: count + " from " + right + " (asks first)" };
+  }
+
+  /* The confirmation of a delete: {title, lines}. It names the folder and the count, the files when they are few,
+     and says that nothing brings them back. `left`: checked names the request cannot carry. */
+  function deleteLines(kind, folder, names, left) {
+    const one = F.ONE[kind];
+    const what = names.length === 1 ? '"' + names[0] + '"' : names.length + " " + one + "s";
+    const shown = names.slice(0, DELETE_NAMES_SHOWN).map((n) => '"' + n + '"').join(", ");
+    const more = names.length - DELETE_NAMES_SHOWN;
+    const lines = [];
+    if (names.length > 1) lines.push(shown + (more > 0 ? " and " + more + " more." : "."));
+    lines.push(
+      (names.length === 1 ? "It is removed from the Tempest itself and cannot" : "They are removed from the Tempest itself and cannot") +
+        " be brought back: the Tempest has no trash.",
+      "To keep a copy, cancel and fetch " + (names.length === 1 ? "it" : "them") + " to the computer first (←).",
+      "Stop the sequencer and leave the Save / Load screen on the Tempest first, or it refuses.",
+    );
+    if (left > 0)
+      lines.push(left + " checked " + (left === 1 ? "file is" : "files are") + " left out: the Tempest cannot be asked to delete a name like that.");
+    return { title: "Delete " + what + " from " + folder + " on the Tempest?", lines };
+  }
+
+  return { onMachine, inLibrary, storePlan, fetchPlan, deletePlan, deleteLines };
 })();

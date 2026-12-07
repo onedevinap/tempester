@@ -1,7 +1,9 @@
 /* What the page knows of the machine (lib-machine.js) on the fake DOM, run by tools/test_app.sh:
    `node lib-machine.test.js <ui folder>`. The folder asked for (kind and name), the listing kept per kind and folder
    (a beat folder included), « waiting » until the answer, the names fetched (only the checked ones the machine can be
-   asked for, in hex), the counts of every folder, the machine's current sound and beat with their hash. The
+   asked for, in hex), the names deleted (only the checked ones a delete request can carry), a listing forgotten when
+   the folder was not read again after a delete, the counts of every folder, the machine's current sound and beat with
+   their hash. The
    counter-proof runs the
    same checks on a copy that also offers the names the machine cannot be asked for: they must fail there. */
 "use strict";
@@ -37,6 +39,14 @@ async function check(uiDir) {
   );
   assert.strictEqual(m.fetchArgs(LISTING, [false, true, false]), null, "a name that cannot be asked for is never sent");
 
+  // a delete takes the checked names its request can carry (Rust marks them), and says how many it leaves out
+  const marked = Object.assign({}, LISTING, { names: LISTING.names.map((n, i) => Object.assign({ deletable: i === 2 }, n)) });
+  const pick = m.deletePick(marked, [true, true, true]);
+  assert.deepStrictEqual(Array.from(pick.args), ["sounds", "User 4", "426173732032"]);
+  assert.deepStrictEqual([Array.from(pick.names), pick.left], [["Bass 2"], 2]);
+  assert.strictEqual(m.deletePick(marked, [true, true, false]).args, null, "nothing a delete can carry: nothing to send");
+  assert.strictEqual(m.deletePick(LISTING, [true, true, true]).args, null, "a listing of an older app side marks none");
+
   // a folder is asked for by kind and name; it is « waiting » until Rust answers, then kept
   env.sent.length = 0;
   m.request("sounds", "User 4");
@@ -45,6 +55,13 @@ async function check(uiDir) {
   env.receive(LISTING);
   assert.strictEqual(m.listing("sounds", "User 4").total, 3);
   assert.strictEqual(m.listing("beats", "User 4"), null, "kept per kind");
+
+  // after a delete the Tempest did not answer, the folder is not shown as it was; one that was read again is kept
+  env.receive({ event: "machine_deleted", kind: "sounds", folder_name: "User 4", listed: true });
+  assert.strictEqual(m.listing("sounds", "User 4").total, 3);
+  env.receive({ event: "machine_deleted", kind: "sounds", folder_name: "User 4", listed: false });
+  assert.strictEqual(m.listing("sounds", "User 4"), null, "forgotten: neither listed nor waiting");
+  env.receive(LISTING);
 
   // a beat folder: listed like a Sound folder
   m.request("beats", "Beats 2");

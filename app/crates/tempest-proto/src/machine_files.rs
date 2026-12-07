@@ -8,7 +8,9 @@
 //! - `F0 01 28 4C nn F7`: the `5C nn` message of beat `nn`;
 //! - `F0 01 28 4D 00 F7`: the file count of every folder; `F0 01 28 4E 24 <36 x (c >> 7, c & 7F)> F7`, its answer
 //!   (n°82), in the order of `folder_codes::counted_codes`;
-//! - `F0 01 28 4F <command> <code> F7`: the status of a request, and of a received `5C` or `63`.
+//! - `F0 01 28 4F <command> <code> F7`: the status of a request, and of a received `5C` or `63`;
+//! - `F0 01 28 48 ff <28 name bytes, NUL-padded> F7` (Tempester Main 1.7.2.0, n°85, public issue #12): the file `name`
+//!   of user folder `ff` is deleted; the answer is the status `4F 48 <code>` (`DeleteStatus`).
 //!
 //! The folder byte `ff` is a code of `folder_codes`: the 14 Sound folders, and from n°80-n°81 the Beat and Project
 //! folders, whose `4B` is answered with the stock `62` or `61` file message (`flash_file::decode_file`).
@@ -18,10 +20,11 @@
 
 use std::fmt;
 
-use crate::folder_codes::{counted_codes, folder_at, COUNTED};
+use crate::folder_codes::{counted_codes, folder_at, COUNTED, FACTORY, TOP_LEVEL};
 use crate::pack7::{pack_padded, unpack};
 use crate::DSI_PREFIX;
 
+pub const CMD_DELETE_REQUEST: u8 = 0x48;
 pub const CMD_LIST_REQUEST: u8 = 0x49;
 pub const CMD_LIST: u8 = 0x4A;
 pub const CMD_FILE_REQUEST: u8 = 0x4B;
@@ -40,6 +43,8 @@ pub const CHUNK: usize = 16;
 pub const NAME_FIELD: usize = 28;
 /// Longest name a request can carry: one byte stays for the NUL.
 pub const MAX_NAME: usize = NAME_FIELD - 1;
+/// Longest name the machine's file system takes, so the longest `48` deletes (n°85 answers `06` above it).
+pub const MAX_DELETE_NAME: usize = 24;
 /// The start index is two 7-bit bytes.
 pub const MAX_START: usize = 0x3FFF;
 /// Beats of a project.
@@ -50,6 +55,8 @@ pub const STORED: u8 = 0x00;
 pub const BAD_FOLDER: u8 = 0x01;
 pub const BAD_HEADER_OR_OPEN: u8 = 0x02;
 pub const FAILED: u8 = 0x04;
+/// After `48` only: the sequencer is not stopped, or the machine is not on one of its main pages.
+pub const REFUSED_NOW: u8 = 0x05;
 pub const BAD_PATH_OR_NAME: u8 = 0x06;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,8 +67,10 @@ pub enum FilesError {
     BadStart(usize),
     /// A beat number above 15.
     BadBeat(u8),
-    /// Empty, longer than 27, a byte of 0x80 or more, a NUL or a `/`.
+    /// Empty, longer than 27, a byte of 0x80 or more, a NUL or a `/`; for a delete, also what `is_deletable` refuses.
     BadName,
+    /// A Factory folder or a root: the machine deletes nothing there.
+    FolderNotAllowed(u8),
     /// Not the message it should be.
     BadMessage,
 }
@@ -75,6 +84,9 @@ impl fmt::Display for FilesError {
             Self::BadStart(start) => write!(f, "start index {start} is out of range"),
             Self::BadBeat(beat) => write!(f, "beat {beat} is not one of the 16 beats"),
             Self::BadName => write!(f, "not a name the machine can be asked for"),
+            Self::FolderNotAllowed(folder) => {
+                write!(f, "the machine deletes no file of folder code {folder:02X}")
+            }
             Self::BadMessage => write!(f, "not a message of the machine's file listing"),
         }
     }
@@ -118,6 +130,61 @@ pub fn is_requestable(name: &[u8]) -> bool {
         && name.iter().all(|b| (1..0x80).contains(b) && *b != b'/')
 }
 
+/// What the machine answers to a delete request (`4F 48 <code>`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeleteStatus {
+    /// `00`: the file is removed.
+    Removed,
+    /// `01`: not a user folder (a Factory folder, a root, a code out of the tables).
+    FolderNotAllowed,
+    /// `02`: no file of that name in the folder.
+    NotFound,
+    /// `04`: the machine's file system failed.
+    FileSystem,
+    /// `05`: the sequencer is not stopped, or the machine is not on one of its main pages.
+    RefusedNow,
+    /// `06`: a name the machine refuses.
+    BadName,
+    /// A code this app does not know.
+    Other(u8),
+}
+
+impl DeleteStatus {
+    pub fn from_code(code: u8) -> Self {
+        match code {
+            STORED => Self::Removed,
+            BAD_FOLDER => Self::FolderNotAllowed,
+            BAD_HEADER_OR_OPEN => Self::NotFound,
+            FAILED => Self::FileSystem,
+            REFUSED_NOW => Self::RefusedNow,
+            BAD_PATH_OR_NAME => Self::BadName,
+            other => Self::Other(other),
+        }
+    }
+}
+
+/// The bytes of 0x20 and above that the machine's file system refuses in a name.
+const REFUSED_IN_A_NAME: &[u8] = b"?*|<>/\\:";
+
+/// True when `48` can delete in folder `code`: a Sound folder, Beats 1-9 or Projects 1-9 (`00`-`0D`, `11`-`19`,
+/// `21`-`29`); never a Factory folder nor a root, which the machine answers with `01`.
+pub fn is_delete_folder(code: u8) -> bool {
+    folder_at(code).is_some_and(|(_, name)| name != FACTORY && name != TOP_LEVEL)
+}
+
+/// True when `48` can delete a file called `name`: a name `4B` can ask for and that the machine does not answer
+/// with `06`: at most 24 bytes, no control byte, none of `REFUSED_IN_A_NAME`, not only dots and spaces, no trailing
+/// space (the machine's path parser strips it: the request would name another file).
+pub fn is_deletable(name: &[u8]) -> bool {
+    is_requestable(name)
+        && name.len() <= MAX_DELETE_NAME
+        && name
+            .iter()
+            .all(|b| *b >= 0x20 && !REFUSED_IN_A_NAME.contains(b))
+        && name.iter().any(|b| *b != b'.' && *b != b' ')
+        && name.last() != Some(&b' ')
+}
+
 fn check_folder(folder: u8) -> Result<(), FilesError> {
     if folder_at(folder).is_some() {
         Ok(())
@@ -156,6 +223,49 @@ pub fn file_request(folder: u8, name: &[u8]) -> Result<Vec<u8>, FilesError> {
     body.extend_from_slice(name);
     body.resize(1 + NAME_FIELD, 0);
     Ok(framed(CMD_FILE_REQUEST, &body))
+}
+
+/// `48`: deletes the file `name` of user folder `folder`. The folder byte and the name field are those of `4B`.
+pub fn delete_request(folder: u8, name: &[u8]) -> Result<Vec<u8>, FilesError> {
+    check_folder(folder)?;
+    if !is_delete_folder(folder) {
+        return Err(FilesError::FolderNotAllowed(folder));
+    }
+    if !is_deletable(name) {
+        return Err(FilesError::BadName);
+    }
+    let mut body = vec![folder];
+    body.extend_from_slice(name);
+    body.resize(1 + NAME_FIELD, 0);
+    Ok(framed(CMD_DELETE_REQUEST, &body))
+}
+
+/// `48` as the machine reads it, its refusals in the machine's order: the folder first (`FolderNotAllowed`, its
+/// `01`), then the name (`BadName`, its `06`). The fake machine's reading of the request.
+pub fn decode_delete_request(message: &[u8]) -> Result<(u8, Vec<u8>), FilesError> {
+    let body = body_of(message, CMD_DELETE_REQUEST)?;
+    if body.len() != 1 + NAME_FIELD {
+        return Err(FilesError::BadMessage);
+    }
+    if !is_delete_folder(body[0]) {
+        return Err(FilesError::FolderNotAllowed(body[0]));
+    }
+    let field = &body[1..];
+    let end = field
+        .iter()
+        .position(|b| *b == 0)
+        .ok_or(FilesError::BadName)?;
+    if !is_deletable(&field[..end]) {
+        return Err(FilesError::BadName);
+    }
+    Ok((body[0], field[..end].to_vec()))
+}
+
+/// `4F 48 <code>`: the answer to a delete request; `None` for any other message.
+pub fn decode_delete_status(message: &[u8]) -> Option<DeleteStatus> {
+    decode_status(message)
+        .filter(|status| status.command == CMD_DELETE_REQUEST)
+        .map(|status| DeleteStatus::from_code(status.code))
 }
 
 /// `4C`: beat `beat` (0-15) as a `5C` message.
@@ -496,6 +606,118 @@ mod tests {
             assert_eq!(list_request(code, 0), Err(FilesError::BadFolder(code)));
             assert_eq!(file_request(code, b"x"), Err(FilesError::BadFolder(code)));
         }
+    }
+
+    #[test]
+    fn test_delete_request_when_folder_and_name_given_returns_the_48_message_with_the_4b_fields() {
+        let message = delete_request(0x0D, b"TPTEST A").unwrap();
+
+        assert_eq!(&message[..5], &[0xF0, 0x01, 0x28, 0x48, 0x0D]);
+        assert_eq!(message.len(), 5 + NAME_FIELD + 1);
+        assert_eq!(&message[5..13], b"TPTEST A");
+        assert!(message[13..message.len() - 1].iter().all(|b| *b == 0));
+        assert_eq!(message[message.len() - 1], 0xF7);
+        // the folder byte and the name field are those of `4B`: only the command byte differs
+        let asked = file_request(0x0D, b"TPTEST A").unwrap();
+        assert_eq!(message[4..], asked[4..]);
+        assert_eq!(
+            decode_delete_request(&message),
+            Ok((0x0D, b"TPTEST A".to_vec()))
+        );
+        assert!(delete_request(0x19, b"B").is_ok() && delete_request(0x21, b"P").is_ok());
+    }
+
+    #[test]
+    fn test_delete_request_when_factory_root_or_unknown_folder_returns_error() {
+        for code in [0x10, 0x1A, 0x20, 0x2A] {
+            assert_eq!(
+                delete_request(code, b"x"),
+                Err(FilesError::FolderNotAllowed(code)),
+                "{code:02X}"
+            );
+            assert!(!is_delete_folder(code));
+        }
+        for code in [0x0E, 0x1B, 0x2B, 0x7F] {
+            assert_eq!(delete_request(code, b"x"), Err(FilesError::BadFolder(code)));
+            assert!(!is_delete_folder(code));
+        }
+        // counter-proof: every user folder is allowed
+        let allowed = counted_codes().filter(|c| is_delete_folder(*c)).count();
+        assert_eq!(allowed, 14 + 9 + 9);
+    }
+
+    #[test]
+    fn test_delete_request_when_the_machine_would_refuse_the_name_returns_bad_name() {
+        let longest = [b'x'; MAX_DELETE_NAME];
+        assert!(delete_request(0, &longest).is_ok());
+        assert!(delete_request(0, b"Kick 1.b").is_ok());
+        for bad in [
+            &b""[..],
+            &[b'x'; MAX_DELETE_NAME + 1][..],
+            b"a/b",
+            b"a\\b",
+            b"a:b",
+            b"what?",
+            b"a*",
+            b"a|b",
+            b"<a>",
+            b"tab\tbed",
+            b"Caf\xE9",
+            b"a\0b",
+            b". .",
+            b"..",
+            b"Kick ",
+        ] {
+            assert_eq!(delete_request(0, bad), Err(FilesError::BadName), "{bad:?}");
+        }
+        // counter-proof: `4B` can ask for names a delete cannot carry, never the other way round
+        assert!(is_requestable(b"Kick ") && is_requestable(&[b'x'; MAX_NAME]));
+        assert!(!is_deletable(b"a/b") && !is_requestable(b"a/b"));
+    }
+
+    #[test]
+    fn test_decode_delete_request_when_refused_returns_the_folder_before_the_name() {
+        let mut both = file_request(0x10, b"a\\b").unwrap();
+        both[3] = CMD_DELETE_REQUEST;
+        let mut name = file_request(0x0D, b"a\\b").unwrap();
+        name[3] = CMD_DELETE_REQUEST;
+        let mut unended = delete_request(0x0D, b"x").unwrap();
+        for byte in &mut unended[6..5 + NAME_FIELD] {
+            *byte = b'y';
+        }
+
+        assert_eq!(
+            decode_delete_request(&both),
+            Err(FilesError::FolderNotAllowed(0x10))
+        );
+        assert_eq!(decode_delete_request(&name), Err(FilesError::BadName));
+        assert_eq!(decode_delete_request(&unended), Err(FilesError::BadName));
+        assert_eq!(
+            decode_delete_request(&file_request(0x0D, b"x").unwrap()),
+            Err(FilesError::BadMessage),
+            "a 4B is no delete"
+        );
+    }
+
+    #[test]
+    fn test_decode_delete_status_when_each_code_returns_its_meaning() {
+        for (code, meaning) in [
+            (0x00, DeleteStatus::Removed),
+            (0x01, DeleteStatus::FolderNotAllowed),
+            (0x02, DeleteStatus::NotFound),
+            (0x04, DeleteStatus::FileSystem),
+            (0x05, DeleteStatus::RefusedNow),
+            (0x06, DeleteStatus::BadName),
+            (0x03, DeleteStatus::Other(0x03)),
+        ] {
+            assert_eq!(
+                decode_delete_status(&[0xF0, 0x01, 0x28, 0x4F, 0x48, code, 0xF7]),
+                Some(meaning)
+            );
+        }
+        // counter-proof: the status of another command, and a message that is no status
+        assert_eq!(decode_delete_status(&status(CMD_FILE_REQUEST, 0)), None);
+        assert_eq!(decode_delete_status(&REAL_LIST), None);
     }
 
     /// The counts seen on the author's machine (1.7.1.0-a, 28/11/2026), the others left at zero.

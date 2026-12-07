@@ -3997,6 +3997,61 @@ static P_PAD_CHANNEL_IN: Patch = Patch {
     ],
 };
 
+static P_PAD_CHANNEL_PANEL: Patch = Patch {
+    name: "Tempester n°87: n°84's option (pads listen on their own MIDI channel) shown and switched on the machine, a line of the System menu (needs n°84)",
+    file: "patch/pad_channel_panel.json",
+    input_sha256: "86aaf7ca41be60140f11dd4fed84bffed2590746dcb267d4e9947128974336be",
+    edits: &[
+        Edit { address: 0x9d06e324, count: 1, op: Op::Word(0x9d07dd8c) },
+        Edit { address: 0x9d06f7ac, count: 1, op: Op::Copy { from: 0x9d06f7ac, set: &[Field { lo: 0, width: 16, value: 0xa08c }] } },
+        Edit { address: 0x9d06f98c, count: 1, op: Op::Word(0x9d07dda4) },
+        Edit { address: 0x9d072360, count: 1, op: Op::Word(0x9d07ddc4) },
+        Edit { address: 0x9d079538, count: 1, op: Op::Word(0x00000037) },
+        Edit { address: 0x9d07dd8c, count: 1, op: Op::Word(0x73646150) },
+        Edit { address: 0x9d07dd90, count: 1, op: Op::Word(0x73694c20) },
+        Edit { address: 0x9d07dd94, count: 1, op: Op::Word(0x206e6574) },
+        Edit { address: 0x9d07dd98, count: 1, op: Op::Word(0x4d206e4f) },
+        Edit { address: 0x9d07dd9c, count: 1, op: Op::Word(0x20494449) },
+        Edit { address: 0x9d07dda0, count: 1, op: Op::Word(0x00006843) },
+        Edit { address: 0x9d07dda4, count: 1, op: Op::Word(0x83884a4a) },
+        Edit { address: 0x9d07dda8, count: 1, op: Op::Word(0x3c119d07) },
+        Edit { address: 0x9d07ddac, count: 1, op: Op::Word(0x05010003) },
+        Edit { address: 0x9d07ddb0, count: 1, op: Op::Word(0x2631eeec) },
+        Edit { address: 0x9d07ddb4, count: 1, op: Op::Word(0x3c119d07) },
+        Edit { address: 0x9d07ddb8, count: 1, op: Op::Word(0x26311f10) },
+        Edit { address: 0x9d07ddbc, count: 1, op: Op::Jump { target: 0x9d009bc8, link: false } },
+        Edit { address: 0x9d07ddc0, count: 1, op: Op::Word(0x02202025) },
+        Edit { address: 0x9d07ddc4, count: 1, op: Op::Word(0x8ca90008) },
+        Edit { address: 0x9d07ddc8, count: 1, op: Op::Word(0x938a4a4a) },
+        Edit { address: 0x9d07ddcc, count: 1, op: Op::Word(0x11200017) },
+        Edit { address: 0x9d07ddd0, count: 1, op: Op::Word(0x0009582a) },
+        Edit { address: 0x9d07ddd4, count: 1, op: Op::Word(0x000b59c0) },
+        Edit { address: 0x9d07ddd8, count: 1, op: Op::Word(0x314c007f) },
+        Edit { address: 0x9d07dddc, count: 1, op: Op::Word(0x018b6025) },
+        Edit { address: 0x9d07dde0, count: 1, op: Op::Word(0x118a0012) },
+        Edit { address: 0x9d07dde4, count: 1, op: Op::Word(0x240d0001) },
+        Edit { address: 0x9d07dde8, count: 1, op: Op::Word(0xa38c4a4a) },
+        Edit { address: 0x9d07ddec, count: 1, op: Op::Word(0xa22d00ee) },
+        Edit { address: 0x9d07ddf0, count: 1, op: Op::Word(0x27bdffe8) },
+        Edit { address: 0x9d07ddf4, count: 1, op: Op::Word(0x1560000b) },
+        Edit { address: 0x9d07ddf8, count: 1, op: Op::Word(0x00008025) },
+        Edit { address: 0x9d07ddfc, count: 1, op: Op::Word(0x02002025) },
+        Edit { address: 0x9d07de00, count: 1, op: Op::Word(0x2405007f) },
+        Edit { address: 0x9d07de04, count: 1, op: Op::Word(0x00003025) },
+        Edit { address: 0x9d07de08, count: 1, op: Op::Word(0x00003825) },
+        Edit { address: 0x9d07de0c, count: 1, op: Op::Word(0x24080002) },
+        Edit { address: 0x9d07de10, count: 1, op: Op::Jump { target: 0x9d052b8c, link: true } },
+        Edit { address: 0x9d07de14, count: 1, op: Op::Word(0xafa80010) },
+        Edit { address: 0x9d07de18, count: 1, op: Op::Word(0x2e08001f) },
+        Edit { address: 0x9d07de1c, count: 1, op: Op::Word(0x1500fff7) },
+        Edit { address: 0x9d07de20, count: 1, op: Op::Word(0x26100001) },
+        Edit { address: 0x9d07de24, count: 1, op: Op::Jump { target: 0x9d01b254, link: false } },
+        Edit { address: 0x9d07de28, count: 1, op: Op::Word(0x27bd0018) },
+        Edit { address: 0x9d07de2c, count: 1, op: Op::Jump { target: 0x9d01b144, link: false } },
+        Edit { address: 0x9d07de30, count: 1, op: Op::Word(0x00003825) },
+    ],
+};
+
 static P_PAD_MODE_REPORT: Patch = Patch {
     name: "Tempester n°40: the Pad Function mode sent on Remote Pad OUT (CC 106 = mode 0-5)",
     file: "patch/pad_mode_report.json",
@@ -7323,6 +7378,20 @@ static P_VERSION_1_7_2_0: Patch = Patch {
     ],
 };
 
+static P_VERSION_1_7_3_0: Patch = Patch {
+    name: "Tempester: version number 1.7.3.0 (the pad channel option on a line of the System menu, on 1.7.2.0)",
+    file: "patch/version_1.7.3.0.json",
+    input_sha256: "86aaf7ca41be60140f11dd4fed84bffed2590746dcb267d4e9947128974336be",
+    edits: &[
+        Edit { address: 0x9d007780, count: 1, op: Op::Copy { from: 0x9d007780, set: &[Field { lo: 0, width: 16, value: 0x7 }] } },
+        Edit { address: 0x9d0077a0, count: 1, op: Op::Word(0x24040003) },
+        Edit { address: 0x9d0077c0, count: 1, op: Op::Word(0x00002021) },
+        Edit { address: 0x9d009dc8, count: 1, op: Op::Copy { from: 0x9d009dc8, set: &[Field { lo: 0, width: 16, value: 0x7 }] } },
+        Edit { address: 0x9d009de8, count: 1, op: Op::Word(0x24040003) },
+        Edit { address: 0x9d009e08, count: 1, op: Op::Word(0x00002021) },
+    ],
+};
+
 static P_VERSION_REQUEST: Patch = Patch {
     name: "Tempester n°39: the exact Tempester version on request (F0 01 28 43 F7 -> F0 01 28 43 a1 a0 b1 b0 c1 c0 d1 d0 F7)",
     file: "patch/version_request.json",
@@ -7496,7 +7565,7 @@ static P_VOICE_VERSIONS: Patch = Patch {
     ],
 };
 
-pub static VERSIONS: [Version; 19] = [
+pub static VERSIONS: [Version; 20] = [
     Version {
         version: "1.5.1.0",
         name: "Tempester 1.5.1.0 — bug fixes",
@@ -7743,5 +7812,18 @@ pub static VERSIONS: [Version; 19] = [
         sha256_image_written: "f5f950937e061b149765b68e67284e8d6df02c27bd30baf1db37139ffae19194",
         sha256_syx: "2b31d7558b6c41686ac91a02703093c42c4f3be9ca8dc5d15b92c64004c811fc",
         patches: &[&P_BEAT_FRAME, &P_BEAT_RECEIVE_FRAME, &P_TYPE4_RECEIVE_FRAME, &P_SLIDER_PRESSURE, &P_COMPRESSOR_PEAK_HOLD, &P_COMPRESSOR_SEND, &P_NOTE_LENGTH_255, &P_SYSEX_USB_DIN, &P_PLAYLIST_EMPTY_STEP, &P_PLAYLIST_RTREC, &P_PLAYLIST_BOUND, &P_PLAYLIST_DELETE_STEP, &P_LOOP_COUNTER, &P_DUMP_REQUEST, &P_NRPN_RECEPTION_1670, &P_NRPN_EMISSION, &P_PROJECT_SEND_FRAME, &P_COPY_TARGET, &P_FX_MASK, &P_NOTEOFF_TABLE, &P_VOICE_ASSIGN_BOUND, &P_UPDATE_MESSAGE, &P_OS_SEND_MERGE_1660, &P_SRAM_RING, &P_DIN_RUNNING_STATUS, &P_SYSEX_ABANDON_SCREEN, &P_BEAT_NUMBER_CHECK, &P_LFO_RESTART_PLAY_DEFERRED, &P_REMOTE_KEYS, &P_LED_EMISSION, &P_REMOTE_CONTROLS, &P_NRPN_SWITCH_LED, &P_PROJECT_REQUEST, &P_PROJECT_REQUEST_NO_SCREEN, &P_PACK7_FLUSH, &P_PROJECT_RECEIVE_LISTS, &P_BEAT_WIDE_EMISSION, &P_SYSEX_TIMEOUT, &P_RIBBON_REMOTE, &P_PEDAL_PAD, &P_LOAD_SOUND_MEMORY, &P_REVERT_CONFIRM, &P_LOAD_SOUND_SORT, &P_STEP_PROBABILITY, &P_DEAD_CODE_RECLAIM_1650, &P_MIXER_REPORTS, &P_VERSION_REQUEST_1670, &P_PAD_MODE_REPORT, &P_MUTES_NOTE_BANK, &P_SAVE_FOLDER_BOOT, &P_UNDO_ALL_SOUNDS, &P_REVERSE_OFF_ALL, &P_BROWSER_LIST_FAST, &P_REVERSE_LED_BEAT, &P_MIXER_KEY_RETURN, &P_TIME_STEPS_CELL, &P_ROLL_PHASE, &P_NOTE_LENGTH_X4, &P_ROLL_SWING, &P_ROLL_SCAN, &P_QUANTIZE_FINE, &P_COPY_SOUND_SEQUENCE, &P_MULTICHANNEL_OUT, &P_PAD_SETTINGS_1691, &P_PAD_SETTINGS_KNOB_ORDER, &P_COMPRESSOR_AMOUNT_FULL, &P_FULL_BACKUP_1690, &P_RELEASE_CAP_1690, &P_VOICE_VERSIONS, &P_INDEXED_SYSEX, &P_INDEXED_SOUND_STORE, &P_SYSEX_PATH_CLAMP, &P_BEAT_REQUEST_STATUS, &P_SOUND_FOLDER_LIST, &P_SOUND_FILE_REQUEST, &P_BEAT_PROJECT_FOLDER_LIST, &P_BEAT_PROJECT_FILE_REQUEST, &P_FOLDER_COUNTS, &P_RECEIVING_SCREEN_PASSTHROUGH, &P_PAD_CHANNEL_IN, &P_FILE_DELETE_REQUEST, &P_FILE_REQUEST_NO_BACKSLASH, &P_VERSION_1_7_2_0],
+    },
+    Version {
+        version: "1.7.3.0",
+        name: "Tempester 1.7.3.0 — the option « pads listen on their own MIDI channel » shown and switched on the machine, a line of the System menu",
+        kind: Kind::Release,
+        date: "2026-12-07",
+        summary: "Everything in 1.7.2.0; the option that lets pads listen on their own MIDI channel now has its line in the System menu of the machine.",
+        changes: Changes { fixes: &[], additions: &["System menu, MIDI Remote Pad Play: a last line, « 36. Pads Listen On MIDI Ch », shows the option added by 1.7.2.0 (a pad that has a MIDI channel is also played by the notes received on that channel) as Off or On; its soft knob switches it.", "A change made on that line is saved with the System settings when the System screen is left, as for the other lines of the menu. Turning the option off releases the voices started from MIDI IN.", "The option can still be switched over MIDI as on 1.7.2.0: CC 18 = 71 turns it on, CC 18 = 7 turns it off, CC 17 = 127 saves it, on the Remote Pad IN channel."], changes: &[] },
+        description: "A feature release admitted on the frozen 1.x line (refs/adr/009-173-test-build.md and its addendum of 07/12/2026, amends ADR 003; public issue #15): 1.7.2.0 with n°87 (patch/pad_channel_panel.json: n°84's option, bit 7 of the musical options byte of the System settings, so far switched only by CC 18 = 71 / 7 on the Remote Pad IN channel, gets a line of the System menu. The stock menu holds item ids 0x37-0x66 that belong to no category and are never shown; the category « MIDI Remote Pad Play » now ends at item 0x37, whose name, soft knob label, value drawing and encoder case are redirected: its line 36 reads « Pads Listen On MIDI Ch » with « Off » or « On » read from the bit each time the line is drawn, the soft knob « On/Off » turned up sets it, turned down clears it, a change raises the System screen's own « changed » byte so that leaving the screen saves the System settings as for every stock item, and turning it off releases every voice started from MIDI IN as CC 18 = 7 does. Five stock data words and 42 words of free flash 0x9D07DD8C-0x9D07DE33, no stock instruction changed, no RAM; CC 18 and CC 17 unchanged) and its own version digits (patch/version_1.7.3.0.json in place of patch/version_1.7.2.0.json). The image differs from 1.7.2.0 by the 47 words of n°87 and the version digits only (tools/line_diff.py --correction), and from the test build 1.7.3.0-a by the version digits only (2 words); proved in simulation by tools/sim_pad_channel_panel.py with its counter-proofs, n°84 proved again by tools/sim_pad_channel_in.py, and request 43 answers 1.7.3.0 (verify.sh step 2c). Voice, Panel and SAM unchanged. The test build 1.7.3.0-a (the same image with 1.7.2.0's digits) was installed over 1.7.2.0 on the author's machine on 07/12/2026 and tried there by hand over USB: request 43 still answered 1.7.2.0, the folder counts were unchanged, and the full settings backup was identical before and after except for what the author changed by hand; the line « 36. Pads Listen On MIDI Ch » is there at the end of System > MIDI Remote Pad Play; the author turned it On with its soft knob, and the System settings read back (76) showed bit 7 of the options byte set and nothing else changed by it; later Off again, read back as 0. Not tried on the machine: CC 18 reflected on the line; what the System save does to a playing beat; the other System categories checked one by one. A change received by CC 18 while the line is on screen shows at the screen's next redraw (from the simulation). 1.7.3.0 itself (that image with its own version digits) was installed over 1.7.3.0-a on the author's machine on 07/12/2026, over USB: the release file differs from the installed test build by the 2 version words only; after the power cycle request 43 answers 1.7.3.0, the folder counts are unchanged, the full settings backup is byte-identical to the one taken just before the install, and the option, set On with the line's knob and saved by leaving System before the install, is still read back On (76, bit 7 set): the option is kept across a power cycle after the System save.",
+        sha256_image: "1d844a2526cbf9719fd55e063a95343622fa286eb2e02fafb4963046fa5d96c1",
+        sha256_image_written: "7815428ab4431f4424c1638fbcb886fe5d75abb2357972c63c8311cce75b9bd9",
+        sha256_syx: "2a73251535ea3a89960e365621dbae0b6a436919c59365e411a9a1fd0e2b7db2",
+        patches: &[&P_BEAT_FRAME, &P_BEAT_RECEIVE_FRAME, &P_TYPE4_RECEIVE_FRAME, &P_SLIDER_PRESSURE, &P_COMPRESSOR_PEAK_HOLD, &P_COMPRESSOR_SEND, &P_NOTE_LENGTH_255, &P_SYSEX_USB_DIN, &P_PLAYLIST_EMPTY_STEP, &P_PLAYLIST_RTREC, &P_PLAYLIST_BOUND, &P_PLAYLIST_DELETE_STEP, &P_LOOP_COUNTER, &P_DUMP_REQUEST, &P_NRPN_RECEPTION_1670, &P_NRPN_EMISSION, &P_PROJECT_SEND_FRAME, &P_COPY_TARGET, &P_FX_MASK, &P_NOTEOFF_TABLE, &P_VOICE_ASSIGN_BOUND, &P_UPDATE_MESSAGE, &P_OS_SEND_MERGE_1660, &P_SRAM_RING, &P_DIN_RUNNING_STATUS, &P_SYSEX_ABANDON_SCREEN, &P_BEAT_NUMBER_CHECK, &P_LFO_RESTART_PLAY_DEFERRED, &P_REMOTE_KEYS, &P_LED_EMISSION, &P_REMOTE_CONTROLS, &P_NRPN_SWITCH_LED, &P_PROJECT_REQUEST, &P_PROJECT_REQUEST_NO_SCREEN, &P_PACK7_FLUSH, &P_PROJECT_RECEIVE_LISTS, &P_BEAT_WIDE_EMISSION, &P_SYSEX_TIMEOUT, &P_RIBBON_REMOTE, &P_PEDAL_PAD, &P_LOAD_SOUND_MEMORY, &P_REVERT_CONFIRM, &P_LOAD_SOUND_SORT, &P_STEP_PROBABILITY, &P_DEAD_CODE_RECLAIM_1650, &P_MIXER_REPORTS, &P_VERSION_REQUEST_1670, &P_PAD_MODE_REPORT, &P_MUTES_NOTE_BANK, &P_SAVE_FOLDER_BOOT, &P_UNDO_ALL_SOUNDS, &P_REVERSE_OFF_ALL, &P_BROWSER_LIST_FAST, &P_REVERSE_LED_BEAT, &P_MIXER_KEY_RETURN, &P_TIME_STEPS_CELL, &P_ROLL_PHASE, &P_NOTE_LENGTH_X4, &P_ROLL_SWING, &P_ROLL_SCAN, &P_QUANTIZE_FINE, &P_COPY_SOUND_SEQUENCE, &P_MULTICHANNEL_OUT, &P_PAD_SETTINGS_1691, &P_PAD_SETTINGS_KNOB_ORDER, &P_COMPRESSOR_AMOUNT_FULL, &P_FULL_BACKUP_1690, &P_RELEASE_CAP_1690, &P_VOICE_VERSIONS, &P_INDEXED_SYSEX, &P_INDEXED_SOUND_STORE, &P_SYSEX_PATH_CLAMP, &P_BEAT_REQUEST_STATUS, &P_SOUND_FOLDER_LIST, &P_SOUND_FILE_REQUEST, &P_BEAT_PROJECT_FOLDER_LIST, &P_BEAT_PROJECT_FILE_REQUEST, &P_FOLDER_COUNTS, &P_RECEIVING_SCREEN_PASSTHROUGH, &P_PAD_CHANNEL_IN, &P_FILE_DELETE_REQUEST, &P_FILE_REQUEST_NO_BACKSLASH, &P_PAD_CHANNEL_PANEL, &P_VERSION_1_7_3_0],
     },
 ];

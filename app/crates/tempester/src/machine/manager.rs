@@ -54,6 +54,11 @@ impl Machine {
             LibCommand::StoreOnMachine { id, folder } => self.store_on_machine(&id, &folder),
             LibCommand::MachineList { kind, folder } => self.machine_list(kind, &folder),
             LibCommand::MachineCounts => self.machine_counts(),
+            LibCommand::MachineDelete {
+                kind,
+                folder,
+                names,
+            } => self.machine_delete(kind, &folder, &names),
             LibCommand::MachineFetch {
                 kind,
                 folder,

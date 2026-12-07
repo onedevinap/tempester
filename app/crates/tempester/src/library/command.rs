@@ -139,6 +139,13 @@ pub enum LibCommand {
         folder: String,
         names: Vec<Vec<u8>>,
     },
+    /// Deletes these files of a user folder of the machine, one at a time (Tempester 1.7.2.0, n°85; names as raw
+    /// bytes, in hex on the line). They cannot be brought back: the page asks first.
+    MachineDelete {
+        kind: Kind,
+        folder: String,
+        names: Vec<Vec<u8>>,
+    },
     /// The file count of every folder of the machine (Tempester 1.7.1.0, n°82): one `machine_counts` event.
     MachineCounts,
     /// The library folder the next fetch is saved into (`None`: unfiled).
@@ -527,6 +534,14 @@ pub fn parse(name: &str, args: &[&str]) -> Result<LibCommand, CommandError> {
                 names: line.hex_names(2)?,
             })
         }
+        "lib_machine_delete" => {
+            line.expect(3)?;
+            Ok(LibCommand::MachineDelete {
+                kind: line.any_kind(0)?,
+                folder: line.folder(1)?,
+                names: line.hex_names(2)?,
+            })
+        }
         "lib_machine_counts" => {
             line.expect(0)?;
             Ok(LibCommand::MachineCounts)
@@ -607,6 +622,22 @@ mod tests {
                 kind: Kind::Projects,
                 folder: "Projects 2".into()
             })
+        );
+        assert_eq!(
+            run("lib_machine_delete\tbeats\tBeats 9\t41,4242"),
+            Ok(LibCommand::MachineDelete {
+                kind: Kind::Beats,
+                folder: "Beats 9".into(),
+                names: vec![b"A".to_vec(), b"BB".to_vec()]
+            })
+        );
+        assert!(
+            run("lib_machine_delete\tbeats\tBeats 9\t").is_err(),
+            "no name"
+        );
+        assert!(
+            run("lib_machine_delete\tbeats\tBeats 9").is_err(),
+            "no names argument"
         );
         assert!(run("lib_machine_list\tsounds\t../x").is_err(), "a path");
         assert!(

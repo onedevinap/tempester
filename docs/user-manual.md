@@ -1,6 +1,6 @@
 # Tempester user manual
 
-This manual covers the Tempester app 0.1.12, the Tempester Control plugin, and how to install Tempester OS.
+This manual covers the Tempester app 0.1.13, the Tempester Control plugin, and how to install Tempester OS.
 
 What each firmware release changes: [firmware](firmware.md). The exact MIDI messages: [MIDI protocol](midi-protocol.md).
 Screenshots show the app with example data.
@@ -167,7 +167,8 @@ shows two counts, **Computer** (the items of that kind in your library) and **Te
 folders, from Tempester 1.7.1.0; « ? » while not connected or not known, a « + » when a folder could not be counted
 exactly). Each pane has a
 search box, a column of folders with their counts, and a list with check boxes. Above each list, a line
-gives the count and two buttons: **Check all shown** (the search narrows them) and **Uncheck all**. A last column says whether each item is
+gives the count and two buttons: **Check all shown** (the search narrows them) and **Uncheck all**; the Tempest side
+has a third, the trash icon **Delete from the Tempest** (see [Delete from the Tempest](#delete-from-the-tempest)). A last column says whether each item is
 also on the other side (**On the Tempest** on the left: yes, no, Live, not checked; **On the computer** on the right);
 its tooltip says how that was decided (by content when both sides know it, by name otherwise).
 The **journal** at the bottom shows the last thing the library did; its button opens every message.
@@ -223,6 +224,30 @@ over the MIDI cable.
 
 **Store on the Tempest...** (row menu, details pane) does the same as Store for one item, with the folder chosen in a
 list.
+
+### Delete from the Tempest
+
+The trash icon above the Tempest list deletes the checked files **from the machine itself**. It needs Tempester
+1.7.2.0 or later; on an older OS the button is off and its tooltip says so. Its tooltip always says what it would do
+(« 2 from User 4 (asks first) ») or why it is off (nothing checked, not connected, Live, a read-only folder).
+
+- A deleted file **cannot be brought back**: the Tempest has no trash. To keep a copy, fetch it to the computer first
+  (←).
+- Only the user folders: the Sound folders, Beats 1 to Beats 9, Projects 1 to Projects 9. Never Live, Factory or Top
+  level.
+- A confirmation names the folder and the files (their names up to eight), with **Cancel** as the default button.
+- Stop the sequencer and leave the Save / Load screen on the machine first, or it refuses. While the machine shows
+  « Receiving » (after a file was sent to it), press one of its keys first.
+- The files are deleted one at a time, each answer awaited. The journal says what happened to each:
+  - deleted, or already gone (no such file on the Tempest): the app goes on with the next;
+  - the Tempest refused, or its file system reported an error: the app stops there and sends nothing more;
+  - no answer within 12 s: the app stops there and sends nothing more. That file may or may not be deleted: open the
+    folder again to see.
+- Afterwards the folder is listed again and the counts are asked again. A name the request cannot carry is left out,
+  and the confirmation says how many.
+
+This was tried from the app on the simulated machine only (7 December 2026), not yet from the app on a Tempest. The
+machine's side of it was tried by hand: see [firmware n°85](firmware.md#n85-one-file-of-the-machine-deleted-by-its-name-sysex-48).
 
 ### Live
 
@@ -617,6 +642,8 @@ Any official file can also be sent with Sequential's own method (SysEx Librarian
 | Store a sound, beat or project in a folder of the machine (Library) | yes, without a confirmation | yes |
 | The machine confirms each stored sound | no | 1.7.1.0 |
 | Library: the machine's Sound folders listed, a sound fetched by name | no | 1.7.1.0 |
+| Library: files of the machine's user folders deleted (Delete from the Tempest) | no | 1.7.2.0 |
+| Machine page: « Pads played from their channel » turned on or off | no | 1.7.2.0 |
 
 Each version means « this version or later ». For Release up to 127 with Voice 1.5.1.2, the Main must be 1.6.9.0 or
 later.
@@ -658,6 +685,24 @@ These work on the Tempest itself. The app follows them where it edits the data. 
   Voice 1.5.1.2 needs Main 1.6.9.0 or later. The Panel page follows the machine.
 - **Full backup over MIDI** (1.6.6.0; repeatable in one power-on from 1.6.8.0): see [Backup](#backup).
 - **The Voice OS of each chip** is reported to the app (1.6.7.0): see [Machine identity](#machine-identity).
+
+### From Tempester 1.7.2.0
+
+- **Pads played from their channel** ([firmware n°84](firmware.md#n84-pads-that-listen-on-their-own-midi-channel)):
+  an option, off by default. When it is on, a pad that has a MIDI channel of its own is also played by the notes
+  received on that channel. The Machine page's « Pads » panel has **Turn on** and **Turn off** for it (CC 18 on Remote
+  Pad IN); turning it off releases the notes held from MIDI. The panel's **Save** keeps it on the Tempest with the
+  System settings.
+  - The Tempest does not report this option, so the app never shows its state: only « Turned on from here » or
+    « Turned off from here » after you pressed one of the two, and « State not known » again after another connection.
+- **A file deleted from the app**: see [Delete from the Tempest](#delete-from-the-tempest).
+
+### From Tempester 1.7.3.0
+
+- **The same option on the machine** ([firmware n°87](firmware.md#n87-the-pad-channel-option-on-the-system-menu)):
+  System > MIDI Remote Pad Play ends with the line « 36. Pads Listen On MIDI Ch », Off or On. Turn its soft knob to
+  switch it; leaving the System screen saves it with the System settings. This is where to read the option's state:
+  the app still cannot show it.
 
 ## Where the app keeps its files
 

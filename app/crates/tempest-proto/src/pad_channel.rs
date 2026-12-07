@@ -4,6 +4,10 @@
 //! 17-32 = channel (value - 16) with the pad's "MIDI Note: Pad" note (a fixed drum note). Set over MIDI on Remote Pad
 //! IN: `Bn 0F pad` addresses a pad (the machine answers `Bm 10 value` on Remote Pad OUT), `Bn 10 value` sets the
 //! addressed pad's value, `Bn 11 7F` saves the System settings (only while stopped: the save stops the transport).
+//!
+//! From Tempester 1.7.2.0 (n°84) an option of the System settings, off at the factory, makes a pad that has a value
+//! also play from what is received on its channel: `Bn 12 47` turns it on, `Bn 12 07` off (and releases the notes
+//! held from MIDI); `Bn 11 7F` saves it with the rest. The machine never reports the option.
 
 use std::fmt;
 
@@ -18,6 +22,12 @@ pub const PADS: u8 = 32;
 /// The highest value: channel 16 with the pad's own note.
 pub const VALUE_MAX: u8 = 32;
 const SAVE_VALUE: u8 = 127;
+/// CC that sets one option of the System settings (n°84): bit 6 of its value is the state, bits 0-2 the option.
+pub const CC_OPTION: u8 = 18;
+/// « Pads played from their channel » on: state 1, option bit 7.
+pub const LISTEN_ON: u8 = 71;
+/// « Pads played from their channel » off: state 0, option bit 7.
+pub const LISTEN_OFF: u8 = 7;
 
 /// Why a message could not be built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +78,12 @@ pub fn save(channel: u8) -> Result<[u8; 3], PadChannelError> {
     Ok([status(channel)?, CC_SYSTEM_SAVE, SAVE_VALUE])
 }
 
+/// `Bn 12 47` or `Bn 12 07`: turns « pads played from their channel » on or off (n°84, Tempester 1.7.2.0).
+pub fn listen(channel: u8, on: bool) -> Result<[u8; 3], PadChannelError> {
+    let value = if on { LISTEN_ON } else { LISTEN_OFF };
+    Ok([status(channel)?, CC_OPTION, value])
+}
+
 /// The value of an answer `Bm 10 value` from the machine, on any channel; `None` for any other message or a value
 /// above 32.
 pub fn report(status: u8, controller: u8, value: u8) -> Option<u8> {
@@ -105,6 +121,16 @@ mod tests {
     fn test_select_and_save_when_valid_return_the_documented_bytes() {
         assert_eq!(select(1, 5), Ok([0xB1, 0x0F, 5]));
         assert_eq!(save(0), Ok([0xB0, 0x11, 0x7F]));
+    }
+
+    #[test]
+    fn test_listen_when_on_or_off_returns_cc_18_with_71_or_7_on_the_channel() {
+        assert_eq!(listen(0, true), Ok([0xB0, 0x12, 0x47]));
+        assert_eq!(listen(0, false), Ok([0xB0, 0x12, 0x07]));
+        assert_eq!(listen(15, true), Ok([0xBF, 18, 71]));
+        assert_eq!(listen(16, true), Err(PadChannelError::BadChannel(16)));
+        // counter-proof: on and off differ by the state bit only
+        assert_eq!(LISTEN_ON ^ LISTEN_OFF, 0x40);
     }
 
     #[test]

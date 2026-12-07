@@ -4,7 +4,7 @@
 
 - Every firmware change is proved before any install: static checks, and for most changes a simulation of the
   machine's own code, with counter-proofs.
-- Every Tempester OS and Tempester Voice release was installed on one real Tempest, over USB. It now runs Main 1.7.2.0
+- Every Tempester OS and Tempester Voice release was installed on one real Tempest, over USB. It now runs Main 1.7.3.0
   and Voice 1.5.1.2.
 - Not tested yet: Linux with a machine, Windows beyond the app's start and one OS update reported by a user, the
   plugin loaded in a DAW, the DIN cable, and going back to the official OS. The full list is [below](#not-verified).
@@ -110,7 +110,7 @@ app's tests.
 ## Verified on a real machine
 
 One Tempest, over USB, each installation with the author's go. Each version replaced the previous one. The machine now
-runs Tempester 1.7.2.0-a (the test build of 1.7.2.0, the same image with 1.7.1.0's number), with Tempester Voice
+runs Tempester 1.7.3.0, with Tempester Voice
 1.5.1.2 on its six voice chips.
 
 How the installs were sent:
@@ -194,6 +194,20 @@ Release by release:
   deleted from the System page, the machine's Sounds browser open on that folder. 1.7.2.0 itself (the same image
   with its own number) was installed on 7 December 2026: its number reported, the folder counts unchanged, a
   delete request for a missing file answered.
+- **1.7.3.0-a** (7 Dec), the test build of 1.7.3.0: installed over 1.7.2.0, over USB. It still reported 1.7.2.0; the
+  folder counts were unchanged and the full settings backup was identical before and after, except for what was
+  changed by hand. The line « 36. Pads Listen On MIDI Ch » is at the end of System > MIDI Remote Pad Play. Turned On
+  with its soft knob: the System settings read back (`76`) showed bit 7 of the options byte set and nothing else
+  changed by it; turned Off again: read back as 0. Not tried: CC 18 reflected on the line; what the System save
+  does to a playing beat; the other System categories checked one by one.
+- **1.7.3.0** (7 Dec), the same image with its own number: installed over 1.7.3.0-a, over USB. Before the install the
+  release file was compared with the installed test build: the two version words differ, nothing else. After the
+  power cycle it reported 1.7.3.0, the folder counts were unchanged and the full settings backup was byte-identical
+  to the one taken just before the install. The option had been set On with the line's knob and saved by leaving
+  System before the install: after the power cycle the System settings (`76`) still showed bit 7 set.
+- **App 0.1.13, Delete from the Tempest** (7 Dec, on 1.7.3.0-a): one throw-away sound stored in User 4 was deleted
+  with the app's trash button; the folder listing on the machine was then empty and the rest of the memory
+  unchanged. Not tried from the app: a beat, a project, two files at once, the refusal while playing.
 
 **Why the last flash page is left out of the comparison**
 

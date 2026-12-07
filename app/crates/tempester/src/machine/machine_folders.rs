@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use tempest_midi::MidiError;
 use tempest_proto::folder_codes::{folder_at, folder_code, FolderKind};
-use tempest_proto::machine_files::{decode_list, is_requestable, list_request, Status, CMD_LIST};
+use tempest_proto::machine_files::{
+    decode_list, is_deletable, is_requestable, list_request, Status, CMD_LIST,
+};
 
 use super::Machine;
 use crate::command::Kind;
@@ -113,6 +115,7 @@ fn folder_event(code: u8, total: usize, names: &[Vec<u8>]) -> Event {
                         .into(),
                 ),
                 ("requestable", is_requestable(name).into()),
+                ("deletable", is_deletable(name).into()),
             ])
         })
         .collect();

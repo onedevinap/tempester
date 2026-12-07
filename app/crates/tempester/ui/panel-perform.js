@@ -41,6 +41,8 @@ window.Tempester.panelPerform = (function () {
     pad_channels: "MIDI channel per pad needs",
     full_backup: "The full machine backup needs",
     release_cap: "Release capped at 123 needs",
+    pad_channel_in: "Pads played from their MIDI channel need",
+    file_delete: "Deleting a file of the Tempest needs",
   };
   const S = {
     needs: (name, since) =>

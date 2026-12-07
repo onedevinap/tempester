@@ -15,6 +15,8 @@ const TEMPEST = "lib-tempest-pane.js";
 const ACTIONS = "lib-actions.js";
 const MACHINE = "lib-machine.js";
 const PAGE = "page-library.js";
+const DIALOGS = "lib-dialogs.js";
+const FLOW = "lib-flow.js";
 
 const variants = {
   "Unsorted dropped from the computer's folders": [FOLDERS, "return MACHINE[kind].concat([UNSORTED]);", "return MACHINE[kind].slice();"],
@@ -65,6 +67,30 @@ const variants = {
   "a listing does not win over the counts": [MACHINE, "if (l) return String(l.total);", ""],
   "the counts are not asked on a kind change": [TEMPEST, "      state.kind = kind;\n      askCounts();", "      state.kind = kind;"],
   "the counts are not asked when the pane is shown": [TEMPEST, "      state.shown = true;\n      askCounts();", "      state.shown = true;"],
+  "Delete offered on an OS without the request": [MOVES, "if (!gate.on) return { ready: false, hint: gate.why };", ""],
+  "Delete offered on Live": [MOVES, 'if (right === F.LIVE) return { ready: false, hint: "Live has no file to delete: open a folder" };', ""],
+  "Delete offered in Factory and at the top level": [MOVES, 'if (F.READ_ONLY.includes(right)) return { ready: false, hint: right + " is read-only" };\n    if (!connected)', "if (!connected)"],
+  "Delete offered while disconnected": [MOVES, 'if (!connected) return { ready: false, hint: "connect the Tempest" };', ""],
+  "Delete offered with nothing checked": [MOVES, 'if (!count) return { ready: false, hint: "check the files to delete" };', ""],
+  "a second delete sent while one runs": [MOVES, 'if (busy) return { ready: false, hint: "the Tempest is deleting" };', ""],
+  "Delete without confirmation": [TEMPEST, "if (!ok) return;\n      state.deleting = true;", "state.deleting = true;"],
+  "Delete's reason is not in its tooltip": [TEMPEST, 'icons.relabel(els.remove, S.remove + ": " + plan.hint);', 'els.remove.setAttribute("aria-label", S.remove + ": " + plan.hint);'],
+  "Delete ignores the OS the machine reports": [TEMPEST, "        features.set(m.features, m.os_known);\n        renderBar();", "        renderBar();"],
+  "Delete ignores an identity answer of the DSI OS": [TEMPEST, "features.setIdentity(!!m.tempester);", ""],
+  "Delete not drawn as a trash": [TEMPEST, 'icons.button("trash", S.remove, removeChecked, { variant: "danger" })', 'icons.button("close", S.remove, removeChecked, { variant: "danger" })'],
+  "the boxes stay checked after a delete is sent": [TEMPEST, "      state.deleting = true;\n      state.checked = [];", "      state.deleting = true;"],
+  "the boxes stay checked on another listing": [TEMPEST, "        state.listed = l;\n        state.checked = [];", "        state.listed = l;"],
+  "an error does not end the wait of a delete": [TEMPEST, 'if (m.during === "lib") deleteDone();', ""],
+  "the end of a delete is never heard": [TEMPEST, 'bridge.on("machine_deleted", deleteDone);', ""],
+  "a name the request cannot carry is deleted": [MACHINE, "const taken = picked.filter((n) => n.deletable);", "const taken = picked;"],
+  "an unread folder keeps its old listing": [MACHINE, "if (m.listed || !listings[kind]) return;", "return;"],
+  "the delete confirmation does not name the folder": [MOVES, 'title: "Delete " + what + " from " + folder + " on the Tempest?"', 'title: "Delete " + what + " on the Tempest?"'],
+  "the delete confirmation does not name the files": [MOVES, 'if (names.length > 1) lines.push(shown + (more > 0 ? " and " + more + " more." : "."));', ""],
+  "the delete confirmation does not say the files are lost": [MOVES, '" be brought back: the Tempest has no trash."', '" be seen any more."'],
+  "the delete confirmation does not suggest fetching first": [MOVES, '"To keep a copy, cancel and fetch "', '"To keep a copy, cancel and save "'],
+  "the delete confirmation hides the names left out": [MOVES, "if (left > 0)\n", "if (false)\n"],
+  "the confirmation's first button is not Cancel": [DIALOGS, '{ label: noLabel || "Cancel", value: "cancel" },\n        { label: okLabel, value: "ok", variant: danger ? "danger" : "primary" },', '{ label: okLabel, value: "ok", variant: danger ? "danger" : "primary" },\n        { label: noLabel || "Cancel", value: "cancel" },'],
+  "a delete that was not done is not marked in the journal": [FLOW, "bad: !!m.bad", "bad: false"],
 };
 
 let failed = 0;

@@ -17,7 +17,9 @@
 use tempest_proto::beat::PADS;
 use tempest_proto::mixer_report::{report_bytes, MixerItem};
 use tempest_proto::nrpn::{Nrpn, NrpnDecoder};
-use tempest_proto::pad_channel::{CC_PAD_CHANNEL, CC_PAD_SELECT, CC_SYSTEM_SAVE, VALUE_MAX};
+use tempest_proto::pad_channel::{
+    CC_OPTION, CC_PAD_CHANNEL, CC_PAD_SELECT, CC_SYSTEM_SAVE, VALUE_MAX,
+};
 use tempest_proto::pad_notes::{PadNotes, BANK_PADS};
 use tempest_proto::performance::{
     self, BeatWideReader, BEAT_WIDE_COUNT, BEAT_WIDE_NEUTRAL, CC_PLAY_PROBABILITY, PROBABILITY_MAX,
@@ -169,7 +171,9 @@ impl FakePanel {
     }
 
     /// The pad channel controls of n°58: CC 15 is answered with the addressed pad's value, CC 16 sets it, CC 17 saves
-    /// (nothing to keep here). `None` for any other controller.
+    /// (nothing to keep here); CC 18, the option of n°84, is taken and never answered, as on the machine (this model
+    /// plays no pad from its channel: the bytes the app sent are read on the transport). `None` for any other
+    /// controller.
     fn pad_channel(&mut self, out: u8, controller: u8, value: u8) -> Option<Vec<u8>> {
         match controller {
             CC_PAD_SELECT if usize::from(value) < PADS => {
@@ -187,7 +191,7 @@ impl FakePanel {
                 }
                 Some(Vec::new())
             }
-            CC_SYSTEM_SAVE => Some(Vec::new()),
+            CC_SYSTEM_SAVE | CC_OPTION => Some(Vec::new()),
             _ => None,
         }
     }
@@ -458,6 +462,24 @@ mod tests {
         assert_eq!(panel.pad_channels[9], 20);
         panel.on_channel(0xB0, &[16, 33]);
         assert_eq!(panel.pad_channels[9], 20, "above 32 is ignored");
+    }
+
+    #[test]
+    fn test_on_channel_when_cc_18_sets_the_option_returns_no_answer_and_nothing_else_changed() {
+        let mut panel = FakePanel::default();
+        let before = format!("{panel:?}");
+
+        assert!(panel.on_channel(0xB2, &[18, 71]).is_empty());
+        assert!(panel.on_channel(0xB2, &[18, 7]).is_empty());
+
+        assert_eq!(
+            format!("{panel:?}"),
+            before,
+            "not taken for a knob or a key"
+        );
+        // counter-proof: its neighbour CC 19 is a control of the machine and does change it
+        panel.on_channel(0xB2, &[20, 71]);
+        assert_ne!(format!("{panel:?}"), before);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 - Tempester OS is the official **Main OS 1.5.0.2** of the DSI Tempest with numbered patches (n°1, n°2a...) applied.
 - **Tempester Voice** does the same for the official **Voice OS 1.5** of the six sound chips. It is optional, from
   Tempester 1.6.7.0 on.
-- The latest releases are **Tempester OS 1.7.2.0** and **Tempester Voice 1.5.1.2**. Install the Main first.
+- The latest releases are **Tempester OS 1.7.3.0** and **Tempester Voice 1.5.1.2**. Install the Main first.
 - Every patch is a recipe applied to your own official file, checked by SHA-256.
 
 This page explains each version and each patch: the problem, what changes for you, how it was proved, whether it was
@@ -63,8 +63,10 @@ its own.
 
 **Which one?**
 
-- **1.7.2.0** is the latest release, with everything: 1.7.1.0 plus MIDI acting again right after a received file,
-  pads that can listen on their own MIDI channel (an option) and one file of the machine deleted by request.
+- **1.7.3.0** is the latest release, with everything: 1.7.2.0 plus a line of the System menu that shows and
+  switches the option « pads listen on their own MIDI channel ».
+- **1.7.2.0**: 1.7.1.0 plus MIDI acting again right after a received file, pads that can listen on their own MIDI
+  channel (an option) and one file of the machine deleted by request.
 - **1.7.1.0**: 1.7.0.0 plus the files on the machine over SysEx (folder
   listings, a file by name, the counts of every folder, a beat by number, a status after a received file).
   1.7.0.0 added the Sound of any beat and pad read or written over SysEx (requests `46` and `47`).
@@ -112,9 +114,11 @@ its own.
 | 1.7.0.0-a (test) | 1.6.9.1 | n°74, 75 (its screens and request `43` show 1.6.9.1) | **installed** (21 Nov) |
 | **1.7.0.0** a Sound by beat and pad over SysEx | 1.6.9.1 | n°74, 75 | **installed** (21 Nov) |
 | 1.7.1.0-a (test) | 1.7.0.0 | n°76-82 (its screens and request `43` show 1.7.0.0) | **installed** (28 Nov) |
-| **1.7.1.0** files on the machine over SysEx | 1.7.0.0 | n°76, 77, 78, 79, 80, 81, 82 | not installed |
+| **1.7.1.0** files on the machine over SysEx | 1.7.0.0 | n°76, 77, 78, 79, 80, 81, 82 | **installed** (28 Nov) |
 | 1.7.2.0-a (test) | 1.7.1.0 | n°83-86 (its screens and request `43` show 1.7.1.0) | **installed** (6 and 7 Dec) |
 | **1.7.2.0** MIDI after a reception, pads on their channel, a file deleted | 1.7.1.0 | n°83, 84, 85, 86 | **installed** (7 Dec) |
+| 1.7.3.0-a (test) | 1.7.2.0 | n°87 (its screens and request `43` show 1.7.2.0) | **installed** (7 Dec) |
+| **1.7.3.0** the pad channel option on the System menu | 1.7.2.0 | n°87 | **installed** (7 Dec) |
 
 What was checked on the machine for the later releases:
 
@@ -149,8 +153,18 @@ What was checked on the machine for the later releases:
   sent again; a pad played from its own channel with the option on, silent with it off; a `4B` with a backslash
   refused; request `48` deleted one throw-away Sound, Beat and Project file (listing and counts followed) and
   refused a Factory folder, a bad name, a missing file, a request while playing or with the Save / Load screen open.
-  Its first build refused every delete request (corrected, installed again on 7 Dec). 1.7.2.0 itself is not
-  installed yet.
+  Its first build refused every delete request (corrected, installed again on 7 Dec).
+- **1.7.2.0** (7 Dec), the same image with its own number: it reports its number, the folder counts are unchanged, a
+  delete request for a missing file is answered.
+- **1.7.3.0-a** (7 Dec), installed over 1.7.2.0, over USB, by hand: it still reports 1.7.2.0 (a test version keeps
+  the number of the release it starts from); the folder counts are unchanged and the full settings backup is
+  identical before and after, except for what was changed by hand; the line « 36. Pads Listen On MIDI Ch » is at the
+  end of System > MIDI Remote Pad Play; turned On with its soft knob, the System settings read back show that
+  option set and nothing else changed by it; turned Off again, they show it cleared. Not tried: a CC 18 shown on
+  the line, the save while a beat plays, the other System categories one by one.
+- **1.7.3.0** (7 Dec), the same image with its own number, installed over 1.7.3.0-a: it reports its number, the
+  folder counts are unchanged, the full settings backup is identical to the one taken just before the install, and
+  the option, set On on its line and saved before the install, is still On after the power-off.
 
 The test versions are kept so that each patch can be checked on its own.
 
@@ -242,6 +256,7 @@ The Release cap exists because the official voices never end a release at 124-12
 | A Sound, Beat or Project file fetched by its name (SysEx `4B`) | 1.7.1.0 |
 | The number of files in every folder, in one answer (SysEx `4D`) | 1.7.1.0 |
 | Pads that also play from the notes received on their own MIDI channel (an option, CC 18) | 1.7.2.0 |
+| That option shown and switched on the machine (System > MIDI Remote Pad Play, line 36) | 1.7.3.0 |
 | One file of a user Sound, Beat or Project folder deleted by its name (SysEx `48`) | 1.7.2.0 |
 
 Notes:
@@ -1156,7 +1171,9 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
   option on, the pad plays through the firmware's own Synth IN path. 44 deliberately wrong variants refused.
 - **On a machine**: tried with 1.7.2.0-a (6 Dec, USB): a pad on channel 5 silent with the option off, played
   chromatically with it on.
-- **Limits**: not tried over DIN, on a « Fix » pad, with the option saved, nor while recording in real time.
+- **Limits**: not tried over DIN, on a « Fix » pad, with the option saved, nor while recording in real time. No
+  light request reads the option back: app 0.1.13 sends it (Machine page, « Turn on » / « Turn off ») and shows no
+  state. From 1.7.3.0 the machine shows and switches it itself (n°87).
 
 ### n°85: one file of the machine deleted by its name (SysEx `48`)
 
@@ -1173,8 +1190,10 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
   the Save / Load screen open and while the « Receiving » screen is up. The first build of 1.7.2.0-a refused every
   request (corrected).
 - **Limits**: how long the flash takes and what becomes of MIDI received meanwhile are not measured. Not tried: a
-  real file deleted from the System page, the machine's Sounds browser open on the folder. The app does not use
-  this request.
+  real file deleted from the System page, the machine's Sounds browser open on the folder. App 0.1.13 sends this
+  request (Library, « Delete from the Tempest »): tried on the project's Tempest (7 Dec, USB) with one throw-away
+  sound of User 4, the folder then listed empty and the rest of the memory unchanged; not tried from the app: a
+  beat, a project, two files at once, a refusal while playing.
 
 ### n°86: a file request refuses a backslash (SysEx `4B`)
 
@@ -1183,6 +1202,22 @@ the patch, which must fail. See [How the patches are proved](#how-the-patches-ar
 - **Effect**: such a request answers `F0 01 28 4F 4B 06 F7`.
 - **Proof**: simulated with n°85; every other `4B` as on 1.7.1.0.
 - **On a machine**: tried with 1.7.2.0-a (6 Dec, USB): refused.
+
+### n°87: the pad channel option on the System menu
+
+- **Problem**: the option of n°84 could be switched over MIDI only (CC 18), and the machine showed nothing of it
+  (public issue #15).
+- **Effect**: System > MIDI Remote Pad Play ends with one more line, « 36. Pads Listen On MIDI Ch », showing Off or
+  On. Its soft knob switches it. A change is saved with the System settings when the System screen is left, as for
+  the other lines; turning it off releases the notes held from MIDI. CC 18 and CC 17 work as before.
+- **Proof**: simulated with the firmware's own System screen: the line is drawn, reached and edited in its category
+  only, the other bits of the settings byte are kept, leaving the screen saves, and every other line, key and screen
+  behaves as on 1.7.2.0. 35 deliberately wrong variants refused. No instruction of the official OS is changed.
+- **On a machine**: tried with 1.7.3.0-a (7 Dec, USB): the line is there; turned On with its knob, the System
+  settings read back show the option set and nothing else changed by it; turned Off again, they show it cleared.
+  With 1.7.3.0 (7 Dec): the option, set On and saved, is still On after a power-off.
+- **Limits**: not tried: a CC 18 shown on the line (expected at the screen's next redraw, not at once), what the save
+  does to a playing beat.
 
 ## Tempester Voice
 

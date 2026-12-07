@@ -8,6 +8,7 @@ const SCRIPTS = [
   "icons.js",
   "kit.js",
   "project-ui.js",
+  "panel-perform.js",
   "lib-model.js",
   "lib-dialogs.js",
   "lib-flow.js",

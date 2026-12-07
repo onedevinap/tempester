@@ -1,7 +1,9 @@
 /* The MIDI output channel of each pad (n°58, Tempester 1.6.5.0): one value per pad A1-B16, 0 = the usual route, 1-16 =
    that channel with the note the pad plays, 17-32 = channel (value - 16) with the pad's own note ("Fix"). Rust owns the
    conversation with the machine (CC 15 / CC 16 / CC 17, `machine/pad_channel.rs`); this module keeps the values it
-   reports (`pad_channel` events) and sends the three commands.
+   reports (`pad_channel` events) and sends the three commands. « Pads played from their channel » (n°84, Tempester
+   1.7.2.0) is an option the machine never reports: the module sends on / off and keeps only what Rust says it sent
+   since the port opened (`pad_channel_in` events), never a state read from the machine.
 
    Tempester.padChannels ->
      value(pad)      0-32 of pad 0-31, or null while unknown
@@ -13,6 +15,9 @@
      save()          sends `pad_channel_save`: the System settings are saved (the machine ignores it while it plays);
                      false (nothing sent) while a read runs: the save makes the machine busy and late answers would
                      stop the read
+     listen(on)      sends `pad_channel_in 1` or `pad_channel_in 0`; false (nothing sent) while a read runs
+     listenSent()    true / false: what was last sent from here since the port opened; null: nothing, state unknown
+     onListen(fn)    fn(listenSent()) when that changes
      reading()       true from `read()` until the 32nd answer, a timeout, an error or a closed port
      onReading(fn)   fn(on) when that changes
      forget()        values unknown again (port closed)
@@ -28,8 +33,10 @@ window.Tempester.padChannels = (function () {
   const listeners = [];
   const timeoutListeners = [];
   const readingListeners = [];
+  const listenListeners = [];
   let reading = false;
   let answered = 0;
+  let listenSent = null;
 
   const isPad = (pad) => Number.isInteger(pad) && pad >= 0 && pad < PADS;
   const isValue = (v) => Number.isInteger(v) && v >= 0 && v <= MAX;
@@ -80,6 +87,22 @@ window.Tempester.padChannels = (function () {
     return true;
   }
 
+  function listen(on) {
+    if (reading) return false;
+    bridge.send("pad_channel_in", on ? 1 : 0);
+    return true;
+  }
+
+  function setListenSent(next) {
+    if (listenSent === next) return;
+    listenSent = next;
+    for (const fn of listenListeners) fn(listenSent);
+  }
+
+  function onListen(fn) {
+    listenListeners.push(fn);
+  }
+
   function onChange(fn) {
     listeners.push(fn);
   }
@@ -87,6 +110,7 @@ window.Tempester.padChannels = (function () {
   function forget() {
     values.fill(null);
     setReading(false);
+    setListenSent(null);
     notify();
   }
 
@@ -109,6 +133,10 @@ window.Tempester.padChannels = (function () {
     if (m.during === "pad_channel") setReading(false);
   });
 
+  bridge.on("pad_channel_in", (m) => {
+    if (typeof m.on === "boolean") setListenSent(m.on);
+  });
+
   bridge.on("pad_channel", (m) => {
     if (!isPad(m.pad) || !isValue(m.value)) return;
     values[m.pad] = m.value;
@@ -124,6 +152,9 @@ window.Tempester.padChannels = (function () {
     set,
     read,
     save,
+    listen,
+    listenSent: () => listenSent,
+    onListen,
     reading: () => reading,
     forget,
     onChange,

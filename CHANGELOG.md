@@ -6,6 +6,24 @@ never used). Details of each patch: [docs/firmware.md](docs/firmware.md).
 
 ## App
 
+### [0.1.13] - 2026-12-07
+
+#### Added
+- **Delete from the Tempest** (issue #12): a trash button above the Tempest list of the Library deletes the checked
+  files from the machine's user folders (Sound folders, Beats 1-9, Projects 1-9; never Live, Factory or Top level),
+  after a confirmation that names them. A deleted file cannot be brought back: fetch it first to keep a copy. The files
+  go one at a time; the app stops at the first refusal or missing answer and the journal says what happened to each.
+  Needs Tempester OS 1.7.2.0; stop the sequencer and leave the Save / Load screen first. Tried from the app on the
+  project's Tempest over USB (7 December 2026): one throw-away sound of User 4 deleted, the folder then listed empty,
+  the rest of the memory unchanged. Not tried from the app: a beat, a project, two files at once, the refusal while
+  playing.
+- **Pads played from their channel** (issue #15): the Machine page's « Pads » panel has « Turn on » and « Turn off »
+  for the 1.7.2.0 option that lets a pad with a MIDI channel of its own be played by the notes received on that
+  channel; Save keeps it on the Tempest. The Tempest does not report the option, so the app shows only what was sent
+  from it, never a state. Needs Tempester OS 1.7.2.0. From Tempester OS 1.7.3.0 the option can also be read and
+  switched on the machine itself (System > MIDI Remote Pad Play, line 36).
+- **Tempester OS 1.7.3.0 offered** on the OS update page (see Firmware below).
+
 ### [0.1.12] - 2026-12-07
 
 #### Added
@@ -17,8 +35,8 @@ never used). Details of each patch: [docs/firmware.md](docs/firmware.md).
 #### Changed
 - **Same check-all buttons on both sides of the Library**: the Tempest list now has the count line and the
   « Check all shown » / « Uncheck all » buttons of the Computer list, in place of the box at the top of its list.
-- **Tempester OS 1.7.2.0 offered** on the OS update page (see Firmware below). The app does not use its delete
-  request.
+- **Tempester OS 1.7.2.0 offered** on the OS update page (see Firmware below). App 0.1.12 does not use its delete
+  request (0.1.13 does).
 
 ### [0.1.11] - 2026-12-06
 
@@ -328,6 +346,23 @@ First public version.
 
 Each version is built from the official Main OS 1.5.0.2 by the user; Panel and SAM are unchanged, and the Voice chips
 keep the official Voice 1.5 unless Tempester Voice (below) is installed.
+
+### [1.7.3.0] - 2026-12-07
+
+The option « pads listen on their own MIDI channel » on the machine's System menu (issue #15). Details:
+[firmware notes](docs/firmware.md#n87-the-pad-channel-option-on-the-system-menu).
+
+- n°87: System > MIDI Remote Pad Play ends with one more line, « 36. Pads Listen On MIDI Ch », Off or On: the option
+  added by 1.7.2.0 (n°84), which could be switched over MIDI only. Its soft knob switches it; a change is saved with
+  the System settings when the System screen is left; turning it off releases the notes held from MIDI. CC 18 and
+  CC 17 work as before.
+- Test version 1.7.3.0-a holds the same change with 1.7.2.0's number.
+- Proved in simulation. The test version was installed over 1.7.2.0 on the project's Tempest and tried there by hand
+  over USB on 7 December 2026: it still reported 1.7.2.0, the folder counts were unchanged and the full settings
+  backup was identical before and after, except for what was changed by hand; the line is there; turned On with its
+  soft knob, the System settings read back showed the option set and nothing else changed by it; turned Off again,
+  they showed it cleared. Not tried: a CC 18 shown on the line, the save while a beat plays, the other System
+  categories one by one. 1.7.3.0 itself (the same image with its own number) was installed there on 7 December 2026: it reports its number, the folder counts are unchanged, the full settings backup is identical to the one taken just before the install, and the option, set On on its line and saved before the install, is still On after the power-off.
 
 ### [1.7.2.0] - 2026-12-07
 

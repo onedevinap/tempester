@@ -1,6 +1,9 @@
 //! The MIDI channel of each pad (n°58, Tempester 1.6.5.0, `tempest_proto::pad_channel`): set one pad, read the 32 back,
 //! save the System settings. The commands are refused when the OS is known to lack n°58.
 //!
+//! « Pads played from their channel » (n°84, Tempester 1.7.2.0) is turned on or off here too (CC 18 on the same
+//! channel), refused on an OS that lacks it. The machine never reports that option: the app sends, and says so.
+//!
 //! The machine answers every `CC 15` (address a pad) with `CC 16` (its value) on Remote Pad OUT, and says nothing when
 //! it is Off. The answer does not name its pad, so the pairing rests on order and on time:
 //! - every `CC 15` the app sends puts one entry in a queue, with a deadline (`REPLY_WAIT`): a read's entry names its
@@ -34,6 +37,8 @@ const NEEDS_1650: &str = "The MIDI channel per pad needs Tempester 1.6.5.0 or la
 const OS_UNKNOWN: &str = "OS unknown: check the machine identity";
 const NEEDS_TEMPESTER: &str =
     "The MIDI channel per pad needs a Tempester OS: the machine answered as the DSI OS";
+
+const NEEDS_1720: &str = "Pads played from their MIDI channel need Tempester 1.7.2.0 or later";
 
 /// Why the pad channels cannot be used on this machine, or `None` when they can: the original DSI OS, an OS the app
 /// cannot name (the identity check tells), or a Tempester older than 1.6.5.0.
@@ -115,6 +120,7 @@ impl Machine {
             }
             Command::PadChannelRead => self.guard("pad_channel", Machine::read_pad_channels),
             Command::PadChannelSave => self.guard("pad_channel", Machine::save_pad_channels),
+            Command::PadChannelIn(on) => self.guard("pad_channel", |m| m.set_pad_listen(on)),
             other => return Some(other),
         }
         None
@@ -191,6 +197,28 @@ impl Machine {
         let bytes = pad_channel::save(self.channel_index()).map_err(invalid)?;
         self.send_bytes(&bytes)?;
         self.emit(Event::new("pad_channel_saved"));
+        Ok(())
+    }
+
+    /// Turns « pads played from their channel » on or off: one CC 18 on the channel of the other pad channel
+    /// messages. The same refusals as for them, then the version n°84 needs.
+    fn set_pad_listen(&mut self, on: bool) -> Result<(), AppError> {
+        self.require_pad_channels()?;
+        let announced = self.announced.map(|v| v.to_string());
+        let record = self.storage.installed_os();
+        let fake = self.connector.is_fake();
+        if !has_feature(
+            announced.as_deref(),
+            record.as_ref(),
+            "pad_channel_in",
+            fake,
+            self.dsi_identity,
+        ) {
+            return Err(AppError::Precondition(NEEDS_1720));
+        }
+        let bytes = pad_channel::listen(self.channel_index(), on).map_err(invalid)?;
+        self.send_bytes(&bytes)?;
+        self.emit(Event::new("pad_channel_in").with("on", on));
         Ok(())
     }
 
@@ -303,6 +331,66 @@ mod tests {
 
         assert_eq!(rig.transport().sent(), vec![vec![0xB0, 17, 127]]);
         assert!(rig.events().iter().any(|e| e.name == "pad_channel_saved"));
+    }
+
+    #[test]
+    fn test_listen_when_turned_on_then_off_returns_cc_18_71_then_7_on_the_app_channel() {
+        let mut rig = TestRig::connected("pad-listen");
+        rig.machine.announced = Some(TempesterVersion([1, 7, 2, 0]));
+        rig.machine.handle(Command::SetChannel(3));
+        rig.events();
+
+        rig.machine.handle(Command::PadChannelIn(true));
+        rig.machine.handle(Command::PadChannelIn(false));
+
+        assert_eq!(
+            rig.transport().sent(),
+            vec![vec![0xB2, 18, 71], vec![0xB2, 18, 7]],
+            "on the channel set in the app, as CC 15-17"
+        );
+        let told: Vec<Json> = rig
+            .events()
+            .iter()
+            .filter(|e| e.name == "pad_channel_in")
+            .filter_map(|e| e.field("on").cloned())
+            .collect();
+        assert_eq!(told, vec![true.into(), false.into()]);
+        // saving the option is the save of the System settings: the usual CC 17 = 127, same channel
+        rig.machine.handle(Command::PadChannelSave);
+        assert_eq!(rig.transport().sent().last(), Some(&vec![0xB2, 17, 127]));
+    }
+
+    #[test]
+    fn test_listen_when_the_os_lacks_n84_is_unknown_or_dsi_returns_a_precondition_and_sends_nothing(
+    ) {
+        let mut rig = TestRig::connected("pad-listen-old-os");
+        let refused = |rig: &mut TestRig| {
+            rig.machine.handle(Command::PadChannelIn(true));
+            rig.machine.handle(Command::PadChannelIn(false));
+            let errors = rig.events();
+            assert_eq!(errors.iter().filter(|e| e.name == "error").count(), 2);
+            errors[0].field("message").map(|m| m.render())
+        };
+
+        rig.machine.announced = Some(TempesterVersion([1, 7, 1, 0]));
+        let old = refused(&mut rig);
+        rig.machine.announced = Some(TempesterVersion([1, 6, 4, 0]));
+        let older = refused(&mut rig);
+        rig.machine.announced = Some(TempesterVersion([1, 7, 2, 0]));
+        rig.machine.dsi_identity = true;
+        let dsi = refused(&mut rig);
+
+        assert!(rig.transport().sent().is_empty());
+        assert!(
+            old.is_some_and(|m| m.contains("1.7.2.0")),
+            "names the version"
+        );
+        assert!(older.is_some_and(|m| m.contains("1.6.5.0")), "n°58 first");
+        assert!(dsi.is_some_and(|m| m.contains("DSI OS")));
+        // counter-proof: 1.7.2.0 announced by a Tempester, the same command goes out
+        rig.machine.dsi_identity = false;
+        rig.machine.handle(Command::PadChannelIn(true));
+        assert_eq!(rig.transport().sent(), vec![vec![0xB0, 18, 71]]);
     }
 
     #[test]

@@ -133,4 +133,44 @@ check("the gate names 1.6.5.0 on an older OS and opens on 1.6.5.0", () => {
   f.set({ pad_channels: { on: true, since: "1.6.5.0" } });
   assert.strictEqual(f.status("pad_channels").on, true);
 });
+check("the option of n°84 is sent as on or off, never while a read runs", () => {
+  C.forget();
+  sent.length = 0;
+  assert.strictEqual(C.listen(true), true);
+  assert.strictEqual(C.listen(false), true);
+  assert.deepStrictEqual(plain(sent), [
+    ["pad_channel_in", 1],
+    ["pad_channel_in", 0],
+  ]);
+  sent.length = 0;
+  C.read();
+  assert.strictEqual(C.listen(true), false);
+  assert.deepStrictEqual(plain(sent), [["pad_channel_read"]]);
+  C.forget();
+});
+check("the option's state is only what was sent from here, unknown again when the port closes", () => {
+  const seen = [];
+  C.onListen((state) => seen.push(state));
+  assert.strictEqual(C.listenSent(), null, "never read from the machine: unknown");
+  C.listen(true);
+  assert.strictEqual(C.listenSent(), null, "a click is not a send: Rust says when it went out");
+  handlers.pad_channel_in({ on: true });
+  assert.strictEqual(C.listenSent(), true);
+  handlers.pad_channel_in({ on: false });
+  assert.strictEqual(C.listenSent(), false);
+  handlers.pad_channel_in({});
+  assert.strictEqual(C.listenSent(), false, "an event without a state changes nothing");
+  C.forget();
+  assert.strictEqual(C.listenSent(), null);
+  assert.deepStrictEqual(seen, [true, false, null]);
+});
+check("the option's gate names 1.7.2.0 on an older OS and opens on 1.7.2.0", () => {
+  const f = window.Tempester.panelPerform.createFeatures();
+  f.set({ pad_channel_in: { on: false, since: "1.7.2.0" } });
+  const s = f.status("pad_channel_in");
+  assert.strictEqual(s.on, false);
+  assert.strictEqual(s.why, "Pads played from their MIDI channel need Tempester 1.7.2.0 or later");
+  f.set({ pad_channel_in: { on: true, since: "1.7.2.0" } });
+  assert.strictEqual(f.status("pad_channel_in").on, true);
+});
 console.log(count + " checks");

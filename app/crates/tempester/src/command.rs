@@ -96,6 +96,8 @@ pub enum Command {
     PadChannelRead,
     /// Saves the System settings, the pad channels with them (CC 17 = 127; the machine ignores it while it plays).
     PadChannelSave,
+    /// Turns « pads played from their channel » on or off (n°84, Tempester 1.7.2.0: CC 18 = 71 / 7).
+    PadChannelIn(bool),
     /// Fake MIDI only: the scripted machine plays moves of its own controls (a ribbon touched then released, a
     /// beat-wide knob), as reports of n°29 and n°31.
     FakePerform,
@@ -345,6 +347,7 @@ impl Args<'_> {
             | "ribbon"
             | "pad_probability"
             | "pad_channel"
+            | "pad_channel_in"
             | "fake_project_defect" => self.with_numbers(),
             name if name.starts_with("lib_") => {
                 crate::library::command::parse(name, self.args).map(Command::Lib)
@@ -430,6 +433,10 @@ impl Args<'_> {
             "ribbon" => self.ribbon(),
             "pad_probability" => self.pad_probability(),
             "pad_channel" => self.pad_channel(),
+            "pad_channel_in" => {
+                self.expect(1)?;
+                Ok(Command::PadChannelIn(self.number(0, 0, 1)? == 1))
+            }
             "note" => self.note(),
             "pad" => self.pad(),
             "pad_note" => {
@@ -996,7 +1003,12 @@ mod tests {
         );
         assert_eq!(parse("pad_channel_read"), Ok(Command::PadChannelRead));
         assert_eq!(parse("pad_channel_save"), Ok(Command::PadChannelSave));
+        assert_eq!(parse("pad_channel_in\t1"), Ok(Command::PadChannelIn(true)));
+        assert_eq!(parse("pad_channel_in\t0"), Ok(Command::PadChannelIn(false)));
         for line in [
+            "pad_channel_in",
+            "pad_channel_in\t2",
+            "pad_channel_in\ton",
             "pad_channel\t32\t0",
             "pad_channel\t0\t33",
             "pad_channel\t0",

@@ -10,7 +10,8 @@
 //! Request `44` is answered with the eight synthetic messages of the full backup in the wire format of 1.6.6.0
 //! (`full_backup::synthetic`), its `76` holding the pad channels of its panel.
 //! Its folders (`fake_folders`) keep the sound, beat and project files it is sent; as a 1.7.1.0 or later it lists
-//! them, sends them back by name and counts them.
+//! them, sends them back by name and counts them; as a 1.7.2.0 or later it deletes one of them by request (`48`,
+//! refused with `05` while its Receiving screen is up, as on the machine).
 //! `debug_send` plays the Debug-menu OS sends, one of them as a constant (as seen on the real machine).
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,6 +28,7 @@ use tempest_proto::identity::{
     voice_versions_reply, TempesterVersion, IDENTITY_REQUEST, VERSION_REQUEST, VOICE_CHIPS,
     VOICE_WORD_TEMPESTER_1510,
 };
+use tempest_proto::machine_files::{self, CMD_DELETE_REQUEST};
 use tempest_proto::mixer_report::{report_bytes, MixerItem};
 use tempest_proto::os_image::{self, OsId, BLOCK_SIZE};
 use tempest_proto::pad_notes::PadNotes;
@@ -64,6 +66,11 @@ impl FakeOs {
     /// From Tempester 1.7.1.0 (n°76, n°78, n°79): a status after a stored file, folder listings, files by name.
     fn answers_files(&self) -> bool {
         self.announced.0 >= [1, 7, 1, 0]
+    }
+
+    /// From Tempester 1.7.2.0 (n°85): one file of a user folder deleted by request.
+    fn deletes_files(&self) -> bool {
+        self.announced.0 >= [1, 7, 2, 0]
     }
 
     /// What the machine answers to the version request: the `43` reply, then the `45` when it has Voice versions.
@@ -168,11 +175,28 @@ struct State {
     os: FakeOs,
     /// The folders a `63`, `62` or `61` fills (answered from 1.7.1.0: `fake_folders`).
     folders: FakeFolders,
+    /// What a test asked the next delete requests to meet (`FAKE_DELETE`).
+    delete: DeleteMood,
 }
 
-/// The manufacturer id of the fake's own messages (non-commercial) and its one command.
+/// How the scripted machine takes a delete request it would otherwise serve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeleteMood {
+    /// As the machine at rest.
+    Serves,
+    /// Answers this code and removes nothing (`05`: the sequencer plays; `04`: its file system fails).
+    Answers(u8),
+    /// Says nothing and removes nothing, as a machine that is busy or whose cable is out.
+    Silent,
+}
+
+/// The manufacturer id of the fake's own messages (non-commercial) and its commands.
 const FAKE_ID: u8 = 0x7D;
 const FAKE_SELECT_PAD: u8 = 0x01;
+const FAKE_DELETE: u8 = 0x02;
+/// The value of `FAKE_DELETE` for a machine that does not answer; 0 is the machine at rest, any other value the
+/// code it answers.
+const FAKE_DELETE_SILENT: u8 = 0x7F;
 
 fn initial_sound() -> Sound {
     let mut sound = Sound::with_defaults();
@@ -216,6 +240,7 @@ pub fn scripted_with(
         panel: remote_panel.then(|| FakePanel::with_pad_notes(pad_notes)),
         os,
         folders: FakeFolders::default(),
+        delete: DeleteMood::Serves,
     });
     transport.set_responder(Box::new(move |packet| {
         let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -317,6 +342,17 @@ fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
         }
         return Vec::new();
     }
+    if let [0xF0, FAKE_ID, FAKE_DELETE, mood, 0xF7] = *sysex {
+        state.delete = match mood {
+            0 => DeleteMood::Serves,
+            FAKE_DELETE_SILENT => DeleteMood::Silent,
+            code => DeleteMood::Answers(code),
+        };
+        return Vec::new();
+    }
+    if sysex.get(3) == Some(&CMD_DELETE_REQUEST) && state.os.deletes_files() {
+        return delete_answer(state, sysex);
+    }
     if sysex == REQUEST_SOUND {
         return vec![sound_message::encode_current(&state.sound)];
     }
@@ -365,6 +401,24 @@ fn answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
     Vec::new()
 }
 
+/// The answer to a delete request: the folders' own (the Receiving screen up counts as « not now »), unless a test
+/// set another mood; a forced code comes after the machine's checks of the folder and of the name, as its `05`.
+fn delete_answer(state: &mut State, sysex: &[u8]) -> Vec<Vec<u8>> {
+    match state.delete {
+        DeleteMood::Silent => Vec::new(),
+        DeleteMood::Serves => vec![state.folders.delete(sysex, state.receiving)],
+        DeleteMood::Answers(code) => {
+            let checked = state.folders.delete(sysex, true);
+            let refused_now = machine_files::status(CMD_DELETE_REQUEST, machine_files::REFUSED_NOW);
+            vec![if checked == refused_now {
+                machine_files::status(CMD_DELETE_REQUEST, code)
+            } else {
+                checked
+            }]
+        }
+    }
+}
+
 /// The current beat as the machine holds it, in its layout: the current sound is the selected pad's (a `60` lands
 /// there and a `41` shows it, as on the author's machine, 06/12/2026), with the play probabilities CC 14 set (n°36
 /// keeps them in the beat).
@@ -399,6 +453,19 @@ fn sound_of(message: &[u8], pad: usize) -> Option<Sound> {
 #[cfg(test)]
 pub fn select_pad_message(pad: u8) -> [u8; 5] {
     [0xF0, FAKE_ID, FAKE_SELECT_PAD, pad, 0xF7]
+}
+
+/// What a test sends to set how the next delete requests are taken (`DeleteMood`): `Some(code)` for a machine that
+/// answers that code (0: at rest again), `None` for one that does not answer.
+#[cfg(test)]
+pub fn delete_mood_message(code: Option<u8>) -> [u8; 5] {
+    [
+        0xF0,
+        FAKE_ID,
+        FAKE_DELETE,
+        code.unwrap_or(FAKE_DELETE_SILENT),
+        0xF7,
+    ]
 }
 
 /// The pad left keeps the sound it had; the pad `pad` gives the current sound.

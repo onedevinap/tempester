@@ -64,7 +64,8 @@ window.Tempester.libflow = (function () {
   bridge.on("project_verify", (m) => dialogs.projectVerify(m));
 
   bridge.on("lib_done", (m) => {
-    add({ title: m.title, lines: m.lines, bad: false });
+    // `bad`: something asked for was not done (a delete the Tempest refused): the journal marks it.
+    add({ title: m.title, lines: m.lines, bad: !!m.bad });
     if (m.lines.length) toast(short(m.lines[0]));
   });
 

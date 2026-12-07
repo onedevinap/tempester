@@ -6,8 +6,10 @@
    projects with Factory and the top level, which are never written), « Store → » (to a folder
    after one confirmation, to Live through the send check, one item at a time), « ← Fetch » (checked names into the
    folder open on the left; Live's sound saved under its own name or one asked for, into that folder; Live's project),
-   the two « same folder » buttons (one way each), the arrow icons of Store and Fetch, and a kind change (Live stays
-   open). lib-panes-counter-proof.js runs the same checks on copies with one behaviour broken: they must fail there. */
+   the two « same folder » buttons (one way each), the arrow icons of Store and Fetch, « Delete from the Tempest »
+   (offered only on an OS that has the request, never on Live, Factory or the top level, one confirmation that names
+   the files and whose first button is Cancel, the names the request cannot carry left out, one delete at a time, the
+   boxes unchecked by a new listing) and a kind change (Live stays open). lib-panes-counter-proof.js runs the same checks on copies with one behaviour broken: they must fail there. */
 "use strict";
 const assert = require("assert");
 /* The machine's own file name, as hex computed here (never quoted: the DSI-content guard reads quoted bytes). */
@@ -82,6 +84,36 @@ function checkPlans(M) {
   assert.strictEqual(M.fetchPlan("sounds", "Live", 0, "Kicks").hint, "Live → Kicks");
   assert.strictEqual(M.fetchPlan("sounds", "Bass", 3, "User 1").hint, "3 → User 1");
   assert.ok(!M.fetchPlan("sounds", "Bass", 0, "User 1").ready);
+  checkDeletePlans(M);
+}
+
+/* « Delete from the Tempest »: when it is offered, and what its confirmation says. */
+function checkDeletePlans(M) {
+  const on = { on: true, why: "" };
+  assert.deepStrictEqual(
+    Object.assign({}, M.deletePlan("User 4", 2, on, true, false)),
+    { ready: true, hint: "2 from User 4 (asks first)" },
+  );
+  assert.strictEqual(M.deletePlan("User 4", 2, { on: false, why: "needs 1.7.2.0" }, true, false).hint, "needs 1.7.2.0", "the OS first");
+  assert.ok(!M.deletePlan("User 4", 2, { on: false, why: "x" }, true, false).ready);
+  assert.ok(!M.deletePlan("Live", 2, on, true, false).ready, "never Live");
+  for (const kept of ["Factory", "Top level"]) {
+    assert.ok(!M.deletePlan(kept, 2, on, true, false).ready, "never " + kept);
+    assert.strictEqual(M.deletePlan(kept, 2, on, true, false).hint, kept + " is read-only");
+  }
+  assert.strictEqual(M.deletePlan("User 4", 2, on, false, false).hint, "connect the Tempest");
+  assert.strictEqual(M.deletePlan("User 4", 2, on, true, true).hint, "the Tempest is deleting", "one delete at a time");
+  assert.strictEqual(M.deletePlan("User 4", 0, on, true, false).hint, "check the files to delete");
+  const one = M.deleteLines("sounds", "User 4", ["Kick A"], 0);
+  assert.strictEqual(one.title, 'Delete "Kick A" from User 4 on the Tempest?');
+  assert.strictEqual(one.lines.length, 3, "one file: its name is in the title only");
+  const many = M.deleteLines("beats", "Beats 2", Array.from({ length: 11 }, (_, i) => "B" + i), 2);
+  assert.strictEqual(many.title, "Delete 11 beats from Beats 2 on the Tempest?");
+  assert.ok(many.lines[0].startsWith('"B0", "B1"') && many.lines[0].endsWith('"B7" and 3 more.'), many.lines[0]);
+  assert.ok(many.lines.join(" ").includes("cannot be brought back"), "it says they are lost");
+  assert.ok(many.lines.join(" ").includes("fetch them to the computer first"), "it suggests fetching first");
+  assert.ok(many.lines.join(" ").includes("Stop the sequencer"));
+  assert.ok(many.lines.at(-1).startsWith("2 checked files are left out"));
 }
 
 /* ---- the page ------------------------------------------------------------------------------------------------ */
@@ -97,6 +129,7 @@ function setup(uiDir) {
   env.root = env.roots.library;
   env.T = env.window.Tempester;
   env.play = { asked: [], answers: [] };
+  env.realConfirm = env.T.dialogs.confirm;
   env.T.dialogs.confirm = async (spec) => (env.play.asked.push(spec), env.play.answers.shift());
   env.T.dialogs.prompt = async (spec) => (env.play.asked.push(spec), env.play.answers.shift());
   env.kit.updateSession({ connected: true, fake: true });
@@ -117,6 +150,10 @@ const tempestBoxes = (env) => tempestRows(env).map((row) => all(row).find(isBox)
 const barButton = (env, label) => all(pane(env, "tempest")).find((n) => n.attrs && n.attrs["aria-label"] === label);
 const checkAll = (env) => barButton(env, "Check all shown");
 const uncheckAll = (env) => barButton(env, "Uncheck all");
+const DELETE = "Delete from the Tempest";
+const deleteButton = (env) =>
+  all(pane(env, "tempest")).find((n) => n.attrs && (n.attrs["aria-label"] || "").startsWith(DELETE + ": "));
+const deleteSays = (env) => deleteButton(env).attrs["aria-label"].slice(DELETE.length + 2);
 const tempestCount = (env) => textOf(withClass(pane(env, "tempest"), "count")[0]);
 const tick_ = (box, on) => ((box.checked = on), box.fire("change"));
 const hint = (env, which) => textOf(env.byId["lib-" + which + "-hint"]);
@@ -310,6 +347,125 @@ async function checkFetchLive(env) {
   assert.deepStrictEqual(env.sent, ["fetch_sound", "lib_fetch_into\tsounds\tUser 2", "save_sound\tNamed"]);
 }
 
+const hexOf = (text) => Buffer.from(text, "latin1").toString("hex");
+const listed = (name, requestable, deletable) => ({ name, hex: hexOf(name), requestable, deletable });
+/* A folder as Rust lists it from 1.7.2.0 on: one name the machine cannot be asked for, one it can send but not delete. */
+const USER4 = {
+  event: "machine_folder",
+  kind: "sounds",
+  folder_name: "User 4",
+  available: true,
+  total: 4,
+  names: [listed("Kick A", true, true), listed("Caf\u00e9", false, false), listed("Odd?", true, false), listed("Kick C", true, true)],
+};
+const features = (on) => ({ file_delete: { on, since: "1.7.2.0", label: "File delete request" } });
+
+/* « Delete from the Tempest »: the gate by the reported OS, then the delete itself. Ends on Live, as it started. */
+async function checkDelete(env) {
+  const flow = env.T.libflow;
+  assert.ok(deleteButton(env).disabled, "nothing to delete on Live");
+  assert.strictEqual(deleteSays(env), "Live has no file to delete: open a folder");
+  assert.ok(deleteButton(env).children[0].innerHTML.includes(env.T.icons.svgText("trash").slice(-60)), "a trash icon");
+  assert.ok(deleteButton(env).attrs.class.split(" ").includes("danger"), "drawn as a dangerous action");
+  folder(env, "tempest", "User 4").click();
+  env.receive(USER4);
+  for (const i of [0, 2, 3]) tick_(tempestBoxes(env)[i], true);
+  assert.ok(!deleteButton(env).disabled, "the simulated machine: offered");
+
+  // the gate: a real machine whose OS the app was told nothing about, then 1.7.1.0, then 1.7.2.0
+  env.kit.updateSession({ connected: true, fake: false });
+  assert.ok(deleteButton(env).disabled && deleteSays(env).includes("version not known yet"), deleteSays(env));
+  env.receive({ event: "installed", features: features(false), os_known: true });
+  assert.ok(deleteButton(env).disabled, "an OS without the request: not offered");
+  assert.strictEqual(deleteSays(env), "Deleting a file of the Tempest needs Tempester 1.7.2.0 or later");
+  assert.strictEqual(deleteButton(env).attrs["data-tip"], deleteButton(env).attrs["aria-label"], "the tooltip says it too");
+  env.sent.length = 0;
+  const askedBefore = env.play.asked.length;
+  deleteButton(env).click();
+  await tick();
+  assert.deepStrictEqual([env.sent, env.play.asked.length], [[], askedBefore], "off: it neither asks nor sends");
+  env.receive({ event: "state", features: features(true), os_known: true });
+  assert.ok(!deleteButton(env).disabled, "1.7.2.0 reported: offered");
+  assert.strictEqual(deleteSays(env), "2 from User 4 (asks first)", "the name the request cannot carry is not counted");
+  env.receive({ event: "identity", tempester: false });
+  assert.ok(deleteButton(env).disabled && deleteSays(env).includes("DSI OS"), "an identity answer of the DSI OS wins");
+  env.receive({ event: "identity", tempester: true });
+  env.kit.updateSession({ connected: false });
+  assert.strictEqual(deleteSays(env), "connect the Tempest");
+  env.kit.updateSession({ connected: true, fake: false });
+  env.receive(USER4);
+  assert.deepStrictEqual(tempestBoxes(env).map((b) => b.checked), [false, false, false, false], "a new listing unchecks every box");
+  assert.strictEqual(deleteSays(env), "check the files to delete");
+  tick_(tempestBoxes(env)[2], true);
+  assert.ok(deleteButton(env).disabled, "only a name the request cannot carry: nothing to delete");
+  for (const i of [0, 3]) tick_(tempestBoxes(env)[i], true);
+
+  // the confirmation: declined, nothing is sent; its first button is Cancel
+  env.sent.length = 0;
+  env.play.answers.push(false);
+  deleteButton(env).click();
+  await tick();
+  assert.deepStrictEqual(env.sent, [], "declined: nothing is deleted");
+  const asked = env.play.asked.at(-1);
+  assert.strictEqual(asked.title, "Delete 2 sounds from User 4 on the Tempest?", "it names the count and the folder");
+  assert.strictEqual(asked.lines[0], '"Kick A", "Kick C".', "and the files when they are few");
+  assert.ok(asked.lines.join(" ").includes("cannot be brought back"));
+  assert.ok(asked.lines.at(-1).startsWith("1 checked file is left out"), asked.lines.at(-1));
+  assert.ok(asked.danger && asked.okLabel === DELETE);
+  await checkDeleteDialog(env);
+
+  // confirmed: one command with the names shown, the boxes unchecked, no second delete until this one is over
+  env.play.answers.push(true);
+  deleteButton(env).click();
+  await tick();
+  assert.deepStrictEqual(env.sent, ["lib_machine_delete\tsounds\tUser 4\t" + hexOf("Kick A") + "," + hexOf("Kick C")]);
+  assert.ok(tempestBoxes(env).every((b) => !b.checked));
+  tick_(tempestBoxes(env)[0], true);
+  assert.ok(deleteButton(env).disabled && deleteSays(env) === "the Tempest is deleting", "one delete at a time");
+  env.receive({ event: "lib_done", title: "Delete", lines: ["2 files deleted from User 4."], bad: false });
+  assert.ok(!flow.log[0].bad && flow.log[0].title === "Delete");
+  env.receive({ event: "machine_deleted", kind: "sounds", folder_name: "User 4", listed: true });
+  env.receive(Object.assign({}, USER4, { total: 2, names: USER4.names.slice(1, 3) }));
+  assert.strictEqual(tempestRows(env).length, 2, "the folder as the Tempest holds it now");
+  assert.ok(tempestBoxes(env).every((b) => !b.checked), "the box checked meanwhile is not left on another file");
+  assert.strictEqual(deleteSays(env), "check the files to delete", "over: offered again");
+
+  // refused or unanswered: the journal marks it; a folder that was not read again is not shown as if it were
+  env.receive({ event: "lib_done", title: "Delete", lines: ["The Tempest refused: stop the sequencer."], bad: true });
+  assert.ok(flow.log[0].bad, "a delete that was not done is marked");
+  env.receive({ event: "machine_deleted", kind: "sounds", folder_name: "User 4", listed: false });
+  assert.strictEqual(tempestRows(env).length, 0, "no answer: the old listing is dropped");
+  assert.ok(textOf(pane(env, "tempest")).includes("Not read."));
+  // an error before anything was sent also ends the wait
+  env.receive(USER4);
+  tick_(tempestBoxes(env)[0], true);
+  env.play.answers.push(true);
+  deleteButton(env).click();
+  await tick();
+  assert.strictEqual(deleteSays(env), "the Tempest is deleting");
+  env.receive({ event: "error", during: "lib", code: "precondition", message: "x" });
+  assert.notStrictEqual(deleteSays(env), "the Tempest is deleting", "an error ends the wait");
+  env.kit.updateSession({ connected: true, fake: true });
+  folder(env, "tempest", "Live").click();
+}
+
+/* The real confirmation dialog of a delete: its first button, the one Enter and Escape take, is Cancel. */
+async function checkDeleteDialog(env) {
+  const stubbed = env.T.dialogs.confirm;
+  const realAsk = env.T.dialogs.ask;
+  let spec = null;
+  env.T.dialogs.confirm = env.realConfirm;
+  env.T.dialogs.ask = async (s) => ((spec = s), "cancel");
+  env.sent.length = 0;
+  deleteButton(env).click();
+  await tick();
+  env.T.dialogs.confirm = stubbed;
+  env.T.dialogs.ask = realAsk;
+  assert.deepStrictEqual(env.sent, [], "dismissed: nothing is deleted");
+  assert.deepStrictEqual(Object.assign({}, spec.buttons[0]), { label: "Cancel", value: "cancel" }, "Cancel comes first: the default");
+  assert.deepStrictEqual(Object.assign({}, spec.buttons[1]), { label: DELETE, value: "ok", variant: "danger" });
+}
+
 /* Store and Fetch are arrow icons (→ to the Tempest, ← to the computer) named by aria-label and tooltip, each
    described by its caption. */
 function checkArrows(env) {
@@ -380,6 +536,13 @@ function checkBeatFolders(env) {
   folder(env, "computer", "Unsorted").click();
   all(computerRows(env)[0]).find((x) => x.attrs.type === "checkbox").fire("click", {});
   assert.strictEqual(hint(env, "store"), "Top level is read-only");
+  assert.ok(deleteButton(env).disabled, "nothing is deleted at the top level, even with a file checked");
+  assert.strictEqual(deleteSays(env), "Top level is read-only");
+  folder(env, "tempest", "Factory").click();
+  env.receive({ event: "machine_folder", kind: "beats", folder: 16, folder_name: "Factory", total: 1, names: [listed("Demo", true, true)] });
+  tick_(all(pane(env, "tempest")).find((n) => n.attrs.type === "checkbox"), true);
+  assert.ok(deleteButton(env).disabled && deleteSays(env) === "Factory is read-only", "nor in Factory");
+  folder(env, "tempest", "Top level").click();
   assert.ok(controls(env.root, STORE)[0].disabled, "nothing is stored there");
   folder(env, "tempest", "Beats 1").click();
   assert.strictEqual(hint(env, "store"), "1 → Beats 1", "a numbered folder takes it");
@@ -405,9 +568,10 @@ function checkIndex(uiDir) {
   await checkFetchFolder(env);
   await checkFetchLive(env);
   checkArrows(env);
+  await checkDelete(env);
   checkSameFolderAndKinds(env);
   checkIndex(uiDir);
-  console.log("ok: folders, marks, plans, Tempest pane, Store, Fetch (folder and Live), arrows, Same folder both ways, kinds");
+  console.log("ok: folders, marks, plans, Tempest pane, Store, Fetch (folder and Live), arrows, Delete, Same folder both ways, kinds");
 })().catch((e) => {
   console.error(e.stack || e);
   process.exit(1);

@@ -627,6 +627,8 @@ in the beat being edited.
   Synth IN plays the first pad that has that channel, chromatically from the Synth Root Note, or at its own pitch for
   a « Fix » pad.
 - Tried on the project's Tempest over USB (one pad, option on and off); not over DIN, not saved, not while recording.
+- From 1.7.3.0 (n°87) the machine shows and switches the same option on its System menu (MIDI Remote Pad Play, line
+  36), and saves it when the System screen is left. The two CCs are unchanged.
 
 ## Fine Quantize value
 

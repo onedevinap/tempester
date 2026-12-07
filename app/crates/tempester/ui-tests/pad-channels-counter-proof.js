@@ -49,6 +49,36 @@ const variants = {
     "for (const fn of timeoutListeners) fn(m.pad);",
     "",
   ],
+  "the option turned off by Turn on": [
+    "pad-channels.js",
+    'bridge.send("pad_channel_in", on ? 1 : 0);',
+    'bridge.send("pad_channel_in", on ? 0 : 1);',
+  ],
+  "the option sent while a read runs": [
+    "pad-channels.js",
+    "  function listen(on) {\n    if (reading) return false;",
+    "  function listen(on) {",
+  ],
+  "the option shown as set before it was sent": [
+    "pad-channels.js",
+    '    bridge.send("pad_channel_in", on ? 1 : 0);',
+    '    bridge.send("pad_channel_in", on ? 1 : 0);\n    setListenSent(on);',
+  ],
+  "the option's state kept after the port closed": [
+    "pad-channels.js",
+    "    setReading(false);\n    setListenSent(null);",
+    "    setReading(false);",
+  ],
+  "the option's state never told": [
+    "pad-channels.js",
+    "for (const fn of listenListeners) fn(listenSent);",
+    "",
+  ],
+  "the option's gate without its label": [
+    "panel-perform.js",
+    '    pad_channel_in: "Pads played from their MIDI channel need",\n',
+    "",
+  ],
   "the gate without a version name": [
     "panel-perform.js",
     'LABELS[name] + " Tempester " + since + " or later"',

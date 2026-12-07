@@ -17,11 +17,18 @@ Contents:
 
 ## Where things stand
 
-- **Tempester OS 1.7.2.0** is the latest release: 1.7.1.0 with MIDI acting again right after a received file, pads
+- **Tempester OS 1.7.3.0** is the latest release: 1.7.2.0 with a line of the System menu (MIDI Remote Pad Play,
+  « 36. Pads Listen On MIDI Ch ») that shows and switches the option of 1.7.2.0 (public issue #15). Its test build,
+  the same image with 1.7.2.0's number, was installed on the project's Tempest and tried there by hand over USB on
+  7 December 2026; 1.7.3.0 itself was installed there the same day (the option, set On and saved, is still On after
+  a power-off).
+- **Tempester OS 1.7.2.0**: 1.7.1.0 with MIDI acting again right after a received file, pads
   that can listen on their own MIDI channel (an option, off by default) and one file of the machine deleted by a
   SysEx request (public issues #12, #13 and #15). Its test build, the same image with 1.7.1.0's number, was installed
   on the project's Tempest and tried there by hand over USB on 6 and 7 December 2026; 1.7.2.0 itself was installed
-  there on 7 December 2026, and the app does not use the delete request.
+  there on 7 December 2026. From 0.1.13 the app uses the delete request (Library, « Delete from the Tempest ») and
+  sets the pads' option (Machine page); the delete was tried from the app on the project's Tempest with one
+  throw-away sound (7 December 2026).
 - **Tempester OS 1.7.1.0**: 1.7.0.0 with the files on the machine over SysEx (folder listings,
   a file by name, the counts of every folder, a beat by number, a status after a received file; public issues #6 and
   #10). Its test build, the same image with 1.7.0.0's number, was installed on the project's Tempest and tried there

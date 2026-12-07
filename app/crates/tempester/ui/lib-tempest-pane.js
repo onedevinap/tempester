@@ -1,7 +1,9 @@
 /* The Tempest pane of the Library page, built like the Computer pane: a header with a search box, a folder column
    (first « Live », what the machine plays now; then its folders, kept after power-off), and the files of the open
    folder with check boxes and a mark saying whether each one is also in the library; above them, as in the Computer
-   pane, the count and two buttons: check every file shown (those the search keeps), uncheck all. Opening a folder lists it
+   pane, the count and three buttons: check every file shown (those the search keeps), uncheck all, and delete the
+   checked files from the Tempest (Tempester 1.7.2.0; asked first, never on Live, Factory or the top level: lib-moves.js
+   `deletePlan`). A listing that changes unchecks everything: a box never stays on another file. Opening a folder lists it
    (lib-machine.js). The folder column shows how many files each folder holds, from one request for all of them
    (Tempester 1.7.1.0), asked when the pane is shown, when the kind changes and when the Tempest gets connected
    after the pane was shown. Live shows the machine's current item
@@ -15,6 +17,8 @@ window.Tempester.libtempest = (function () {
   const F = window.Tempester.libfolders;
   const moves = window.Tempester.libmoves;
   const machine = window.Tempester.libmachine;
+  const bridge = window.Tempester.bridge;
+  const dialogs = window.Tempester.dialogs;
 
   const S = {
     title: "Tempest",
@@ -30,6 +34,8 @@ window.Tempester.libtempest = (function () {
     cannotHow: "Its name has a character the Tempest can't send.",
     checkAll: "Check all shown",
     uncheckAll: "Uncheck all",
+    remove: "Delete from the Tempest",
+    removeOk: "Delete from the Tempest",
   };
 
   /* `libraryItems(kind)`: the Computer pane's items, for the « On the computer » marks. */
@@ -38,6 +44,7 @@ window.Tempester.libtempest = (function () {
     const els = {};
     const listeners = [];
     let live = null;
+    const features = window.Tempester.panelPerform.createFeatures();
     const told = () => listeners.forEach((fn) => fn());
     const current = () => machine.listing(state.kind, state.folder);
 
@@ -63,6 +70,8 @@ window.Tempester.libtempest = (function () {
     function onSession(session) {
       const justConnected = session.connected && !state.wasConnected;
       state.wasConnected = session.connected;
+      features.setFake(session.fake);
+      if (!session.connected) state.deleting = false;
       if (justConnected && state.shown) show();
       else renderList();
     }
@@ -160,6 +169,41 @@ window.Tempester.libtempest = (function () {
       els.count.textContent = listed ? l.names.length + " in " + state.folder + (count ? " - " + count + " checked" : "") : "";
       els.checkAll.disabled = !fetchableShown().length;
       els.clear.disabled = !count;
+      const plan = deletePlan();
+      els.remove.disabled = !plan.ready;
+      icons.relabel(els.remove, S.remove + ": " + plan.hint);
+    }
+
+    /* What « Delete from the Tempest » would do now, or why it is off. */
+    function deletePlan() {
+      const l = current();
+      const listed = state.folder !== F.LIVE && l && l !== "waiting";
+      const count = listed ? machine.deletePick(l, state.checked).names.length : 0;
+      return moves.deletePlan(state.folder, count, features.status("file_delete"), kit.session.connected, state.deleting);
+    }
+
+    /* Deletes the checked files of the open folder on the Tempest, after one confirmation that names them. What is
+       sent is what the confirmation showed: the names are taken before it opens. */
+    async function removeChecked() {
+      if (!deletePlan().ready) return;
+      const kind = state.kind;
+      const folder = state.folder;
+      const pick = machine.deletePick(current(), state.checked);
+      const text = moves.deleteLines(kind, folder, pick.names, pick.left);
+      const ok = await dialogs.confirm({ title: text.title, lines: text.lines, okLabel: S.removeOk, danger: true });
+      if (!ok) return;
+      state.deleting = true;
+      state.checked = [];
+      bridge.send("lib_machine_delete", ...pick.args);
+      renderList();
+      told();
+    }
+
+    /* The delete is over (answered, or refused before anything was sent): the button is offered again. */
+    function deleteDone() {
+      if (!state.deleting) return;
+      state.deleting = false;
+      renderBar();
     }
 
     function checkAllShown() {
@@ -176,6 +220,11 @@ window.Tempester.libtempest = (function () {
 
     function renderList() {
       const l = current();
+      // The boxes are kept by place in the listing: another listing (read again, files gone) unchecks them all.
+      if (l !== state.listed) {
+        state.listed = l;
+        state.checked = [];
+      }
       const query = state.query.trim().toLowerCase();
       const rows =
         state.folder === F.LIVE
@@ -227,7 +276,8 @@ window.Tempester.libtempest = (function () {
       els.count = el("span", { class: "count", role: "status" });
       els.checkAll = icons.button("select-all", S.checkAll, checkAllShown);
       els.clear = icons.button("close", S.uncheckAll, uncheckAll);
-      const bar = el("div", { class: "toolbar lib-bar" }, els.count, el("span", { class: "grow" }), els.checkAll, els.clear);
+      els.remove = icons.button("trash", S.remove, removeChecked, { variant: "danger" });
+      const bar = el("div", { class: "toolbar lib-bar" }, els.count, el("span", { class: "grow" }), els.checkAll, els.clear, els.remove);
       const main = el(
         "div",
         { class: "lib-pane-main" },
@@ -237,7 +287,23 @@ window.Tempester.libtempest = (function () {
       );
       machine.onChange(render);
       state.wasConnected = kit.session.connected;
+      features.setFake(kit.session.fake);
       kit.onSession(onSession);
+      const take = (m) => {
+        if (!m.features) return;
+        features.set(m.features, m.os_known);
+        renderBar();
+      };
+      bridge.on("state", take);
+      bridge.on("installed", take);
+      bridge.on("identity", (m) => {
+        features.setIdentity(!!m.tempester);
+        renderBar();
+      });
+      bridge.on("machine_deleted", deleteDone);
+      bridge.on("error", (m) => {
+        if (m.during === "lib") deleteDone();
+      });
       render();
       return el("section", { class: "lib-pane tempest", "aria-label": S.title }, buildHead(), el("div", { class: "lib-pane-body" }, els.folders, main));
     }

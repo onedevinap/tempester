@@ -16,7 +16,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const assert = require("assert");
-const { load, textOf } = require("./fake-dom.js");
+const { all, load, textOf } = require("./fake-dom.js");
 
 const [uiDir, scratchArg] = process.argv.slice(2);
 const scratch = scratchArg || os.tmpdir();
@@ -39,6 +39,7 @@ const TABLE = [
   ["release_cap", "1.6.6.0"],
   ["release_cap_voice", "1.6.7.0"],
   ["voice_versions", "1.6.7.0"],
+  ["pad_channel_in", "1.7.2.0"],
 ];
 const features = (count) =>
   Object.fromEntries(
@@ -228,6 +229,47 @@ function runPadChannels(dir) {
 
   env.receive(event("installed", 8, reported("1.6.5.0"), true));
   assert.strictEqual(gate(), "", "available: nothing to explain");
+  runPadListen(env, root);
+}
+
+/* « Pads played from their channel » (n°84): two actions gated to 1.7.2.0, and a line that never claims a state
+   the machine did not give. Starts on a machine that reports 1.6.5.0 (the pad channels on, the option not). */
+function runPadListen(env, root) {
+  const named = (label) => all(root).find((n) => n.attrs && n.attrs["aria-label"] === label);
+  const on = named("Turn on: pads are also played by the notes received on their channel");
+  const off = named("Turn off, and release the notes held from MIDI");
+  const group = all(root).find((n) => n.attrs && n.attrs["aria-label"] === "Pads played from their channel");
+  const line = () => textOf(group.parent.children[group.parent.children.indexOf(group) + 1]);
+  assert.ok(on && off && group, "the two actions are there");
+  assert.deepStrictEqual([textOf(on), textOf(off)], ["Turn on", "Turn off"], "named by their text");
+  assert.ok(on.disabled && off.disabled, "1.6.5.0: not offered");
+  assert.strictEqual(line(), "Pads played from their MIDI channel need Tempester 1.7.2.0 or later");
+  assert.strictEqual(on.attrs["data-tip"], line(), "the tooltip says why");
+
+  env.receive(event("installed", 13, reported("1.7.2.0"), true));
+  assert.ok(!on.disabled && !off.disabled, "1.7.2.0: offered");
+  assert.ok(line().startsWith("State not known: the Tempest does not report it."), line());
+  env.sent.length = 0;
+  on.fire("click"); // the Machine page is not the page shown here: `click()` would refuse a hidden button
+  assert.deepStrictEqual(env.sent, ["pad_channel_in\t1"]);
+  assert.ok(line().startsWith("State not known"), "a click alone shows no state");
+  env.receive({ event: "pad_channel_in", on: true });
+  assert.ok(line().startsWith("Turned on from here.") && line().includes("Save"), line());
+  off.fire("click");
+  env.receive({ event: "pad_channel_in", on: false });
+  assert.deepStrictEqual(env.sent, ["pad_channel_in\t1", "pad_channel_in\t0"]);
+  assert.ok(line().startsWith("Turned off from here."), line());
+  env.kit.updateSession({ connected: false, port: null, fake: false });
+  env.kit.updateSession({ connected: true, port: "Tempest", fake: false });
+  assert.ok(line().startsWith("State not known"), "another connection: unknown again");
+
+  // the option rests on the pad channels (Rust refuses it without them): a table that had it alone opens nothing
+  const alone = event("installed", 13, reported("1.7.2.0"), true);
+  alone.features.pad_channels = { on: false, since: "1.6.5.0", label: "pad_channels" };
+  env.receive(alone);
+  assert.ok(on.disabled && off.disabled, "without the pad channels themselves: not offered");
+  assert.strictEqual(line(), "", "one reason is enough: the pad channels' own, above");
+  env.receive(event("installed", 8, reported("1.6.5.0"), true));
 }
 
 function run(dir) {
@@ -258,6 +300,31 @@ const broken = [
     "pad-channels-panel.js",
     "features.set(m.features, m.os_known);",
     "features.set(m.features);",
+  ],
+  [
+    "pad-channels-panel.js",
+    "const listenOn = on && listen.on;",
+    "const listenOn = on;",
+  ],
+  [
+    "pad-channels-panel.js",
+    "const listenOn = on && listen.on;",
+    "const listenOn = listen.on;",
+  ],
+  [
+    "pad-channels-panel.js",
+    "listenOn ? S.listenState[String(channels.listenSent())] : on ? listen.why : \"\"",
+    "listenOn ? S.listenState.true : on ? listen.why : \"\"",
+  ],
+  [
+    "pad-channels-panel.js",
+    "() => channels.listen(false), { text: S.listenOffText }",
+    "() => channels.listen(true), { text: S.listenOffText }",
+  ],
+  [
+    "pad-channels-panel.js",
+    "    channels.onListen(refresh);\n",
+    "",
   ],
   [
     "panel-perform.js",

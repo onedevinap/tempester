@@ -171,10 +171,20 @@ LIBRARY_DEMO = r"""
   // a beat or project folder two, the counts answer every folder; Live's sound is one of the library's.
   A.lib_machine_list = (a) => a[0] === "sounds"
     ? { event: "machine_folder", kind: "sounds", folder_name: a[1], total: 3, names: [
-        { name: "Kick 100 v1", hex: "4b69636b", requestable: true }, { name: "Big Snare", hex: "426967", requestable: true },
-        { name: "Café Hit", hex: "436166e9", requestable: false } ] }
+        { name: "Kick 100 v1", hex: "4b69636b", requestable: true, deletable: true },
+        { name: "Big Snare", hex: "426967", requestable: true, deletable: true },
+        { name: "Café Hit", hex: "436166e9", requestable: false, deletable: true } ] }
     : { event: "machine_folder", kind: a[0], folder_name: a[1], total: 2, names: [
-        { name: "EXAMPLE Groove", hex: "4558", requestable: true }, { name: "EXAMPLE Song", hex: "4559", requestable: true } ] };
+        { name: "EXAMPLE Groove", hex: "4558", requestable: true, deletable: true },
+        { name: "EXAMPLE Song", hex: "4559", requestable: true, deletable: true } ] };
+  // Deleting answers as the worker does after the machine's own answers; nothing exists to delete here.
+  A.lib_machine_delete = (a) => {
+    const count = a[2].split(",").length;
+    setTimeout(() => window.Tempester.bridge.receive(
+      { event: "machine_deleted", kind: a[0], folder_name: a[1], listed: true }), 0);
+    return { event: "lib_done", title: "Delete", bad: false,
+             lines: [count + " file(s) deleted from " + a[1] + " (EXAMPLE): nothing was really deleted."] };
+  };
   A.lib_machine_counts = () => ({ event: "machine_counts", available: true, many: 16382,
     sounds: { Kicks: 116, Snares: 110, HiHats: 64, Toms: 40, Cymbals: 22, Percussion: 75, Noise: 18, Bass: 50, Lead: 33,
       Misc: 12, "User 1": 3, "User 2": 0, "User 3": 0, "User 4": 1 },

@@ -3,7 +3,8 @@
 //! a `62` or `61` its file under `/B/...` or `/P/...` (an existing name is replaced, as on the author's Tempest). From
 //! 1.7.1.0 the machine answers a `63` with a status, lists any folder (`49`), sends a file back by name (`4B`: the
 //! `63`, or the `62` / `61` as it was stored) and counts every folder (`4D`). The top level of `/B` holds
-//! « Init Beat », as on the machine.
+//! « Init Beat », as on the machine. From 1.7.2.0 it deletes one file of a user folder (`48`, n°85) and answers its
+//! status, the refusals in the machine's order: the folder (`01`), the name (`06`), then « not now » (`05`).
 
 use std::collections::BTreeMap;
 
@@ -13,9 +14,9 @@ use tempest_proto::folder_codes::{
     counted_codes, file_path, folder_at, split_file_path, FolderKind, COUNTED,
 };
 use tempest_proto::machine_files::{
-    self, decode_file_request, encode_counts, encode_list, FolderChunk, BAD_FOLDER,
-    BAD_HEADER_OR_OPEN, BAD_PATH_OR_NAME, CHUNK, CMD_COUNT_REQUEST, CMD_FILE_REQUEST,
-    CMD_LIST_REQUEST, STORED,
+    self, decode_delete_request, decode_file_request, encode_counts, encode_list, FilesError,
+    FolderChunk, BAD_FOLDER, BAD_HEADER_OR_OPEN, BAD_PATH_OR_NAME, CHUNK, CMD_COUNT_REQUEST,
+    CMD_DELETE_REQUEST, CMD_FILE_REQUEST, CMD_LIST_REQUEST, REFUSED_NOW, STORED,
 };
 use tempest_proto::sound::Sound;
 use tempest_proto::sound_message::{self, CMD_SOUND_FILE};
@@ -103,6 +104,31 @@ impl FakeFolders {
         }
     }
 
+    /// The status 1.7.2.0 answers to the delete request `sysex`, the file removed when it says `00`. `busy`: the
+    /// sequencer plays or a screen other than a main page is up, which the machine tells (`05`) after its checks of
+    /// the folder and of the name and before it looks for the file. Names match without case, as on the machine.
+    pub(super) fn delete(&mut self, sysex: &[u8], busy: bool) -> Vec<u8> {
+        let code = match decode_delete_request(sysex) {
+            Err(FilesError::BadName) => BAD_PATH_OR_NAME,
+            Err(_) => BAD_FOLDER,
+            Ok(_) if busy => REFUSED_NOW,
+            Ok((folder, name)) => {
+                let files = self.folders.get_mut(&folder);
+                let at = files
+                    .as_ref()
+                    .and_then(|f| f.iter().position(|(n, _)| n.eq_ignore_ascii_case(&name)));
+                match (files, at) {
+                    (Some(files), Some(at)) => {
+                        files.remove(at);
+                        STORED
+                    }
+                    _ => BAD_HEADER_OR_OPEN,
+                }
+            }
+        };
+        machine_files::status(CMD_DELETE_REQUEST, code)
+    }
+
     fn list(&self, sysex: &[u8]) -> Vec<u8> {
         let [_, _, _, _, code, s1, s0, 0xF7] = sysex else {
             return machine_files::status(CMD_LIST_REQUEST, BAD_FOLDER);
@@ -170,7 +196,8 @@ mod tests {
     use super::*;
     use tempest_proto::flash_file::beat_file;
     use tempest_proto::machine_files::{
-        count_request, decode_counts, decode_list, file_request, list_request, FolderCount,
+        count_request, decode_counts, decode_list, delete_request, file_request, list_request,
+        FolderCount,
     };
 
     fn beat_data(name: &str) -> Vec<u8> {
@@ -223,5 +250,76 @@ mod tests {
             folders.answer(&[0xF0, 0x01, 0x28, 0x4D, 0x01, 0xF7]),
             Some(machine_files::status(CMD_COUNT_REQUEST, BAD_FOLDER))
         );
+    }
+
+    fn names(folders: &FakeFolders, code: u8) -> Vec<Vec<u8>> {
+        let list = folders.answer(&list_request(code, 0).unwrap()).unwrap();
+        decode_list(&list).unwrap().names
+    }
+
+    fn deleted(folders: &mut FakeFolders, code: u8, name: &[u8], busy: bool) -> Vec<u8> {
+        let mut request = file_request(code, name).unwrap();
+        request[3] = CMD_DELETE_REQUEST;
+        folders.delete(&request, busy)
+    }
+
+    #[test]
+    fn test_delete_when_the_file_is_there_returns_00_and_only_that_file_is_gone() {
+        let mut folders = FakeFolders::default();
+        for name in ["Groove", "Funk", "Slow"] {
+            folders.store_file(&beat_file("Beats 4", name, &beat_data(name)).unwrap());
+        }
+
+        let first = folders.delete(&delete_request(0x14, b"funk").unwrap(), false);
+        let second = folders.delete(&delete_request(0x14, b"Funk").unwrap(), false);
+
+        assert_eq!(
+            first,
+            machine_files::status(CMD_DELETE_REQUEST, STORED),
+            "without case"
+        );
+        assert_eq!(
+            second,
+            machine_files::status(CMD_DELETE_REQUEST, BAD_HEADER_OR_OPEN),
+            "already gone: 02"
+        );
+        assert_eq!(
+            names(&folders, 0x14),
+            vec![b"Groove".to_vec(), b"Slow".to_vec()]
+        );
+        assert_eq!(names(&folders, 0x1A), vec![b"Init Beat".to_vec()]);
+    }
+
+    #[test]
+    fn test_delete_when_refused_returns_01_then_06_then_05_and_removes_nothing() {
+        let mut folders = FakeFolders::default();
+        folders.store_file(&beat_file("Beats 4", "Groove", &beat_data("Groove")).unwrap());
+        let status = |code| machine_files::status(CMD_DELETE_REQUEST, code);
+
+        // the root holds « Init Beat »: asked there, it stays
+        assert_eq!(
+            deleted(&mut folders, 0x1A, b"Init Beat", false),
+            status(BAD_FOLDER)
+        );
+        assert_eq!(
+            deleted(&mut folders, 0x10, b"a\\b", true),
+            status(BAD_FOLDER)
+        );
+        assert_eq!(
+            deleted(&mut folders, 0x14, b"a\\b", true),
+            status(BAD_PATH_OR_NAME)
+        );
+        assert_eq!(
+            deleted(&mut folders, 0x14, b"Groove", true),
+            status(REFUSED_NOW)
+        );
+        assert_eq!(names(&folders, 0x14), vec![b"Groove".to_vec()]);
+        assert_eq!(names(&folders, 0x1A), vec![b"Init Beat".to_vec()]);
+        // counter-proof: the same request once the machine is at rest
+        assert_eq!(
+            deleted(&mut folders, 0x14, b"Groove", false),
+            status(STORED)
+        );
+        assert!(names(&folders, 0x14).is_empty());
     }
 }

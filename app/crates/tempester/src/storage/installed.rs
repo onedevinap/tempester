@@ -101,7 +101,7 @@ impl InstalledOs {
 /// The Tempester features the app knows, in the order of the release that brings each: its id (what the controls ask
 /// for), the name the Machine page shows, and the patch that brings it (`patch/*.json`). The single source of truth:
 /// the Machine page's identity card builds its rows from the `features` event field and keeps no list of its own.
-pub const FEATURES: [(&str, &str, &str, Option<&str>); 17] = [
+pub const FEATURES: [(&str, &str, &str, Option<&str>); 19] = [
     (
         "dump_requests",
         "Sound and beat requests",
@@ -194,6 +194,18 @@ pub const FEATURES: [(&str, &str, &str, Option<&str>); 17] = [
         "full_backup_repeat",
         "Repeated full backups",
         "patch/full_backup_1680.json",
+        None,
+    ),
+    (
+        "pad_channel_in",
+        "Pads played from their channel",
+        "patch/pad_channel_in.json",
+        None,
+    ),
+    (
+        "file_delete",
+        "File delete request",
+        "patch/file_delete_request.json",
         None,
     ),
 ];
@@ -600,7 +612,7 @@ mod tests {
             }))
             .render()
         };
-        let line = |on: [bool; 17]| {
+        let line = |on: [bool; 19]| {
             let rows = [
                 ("dump_requests", "Sound and beat requests", "1.5.2.0"),
                 ("nrpn_reception", "NRPN reception", "1.5.3.0"),
@@ -623,6 +635,12 @@ mod tests {
                 ),
                 ("voice_versions", "Voice versions reported", "1.6.7.0"),
                 ("full_backup_repeat", "Repeated full backups", "1.6.8.0"),
+                (
+                    "pad_channel_in",
+                    "Pads played from their channel",
+                    "1.7.2.0",
+                ),
+                ("file_delete", "File delete request", "1.7.2.0"),
             ];
             let body: Vec<String> = rows
                 .iter()
@@ -639,8 +657,23 @@ mod tests {
                 .collect();
             format!("{{{}}}", body.join(","))
         };
-        let upto = |count: usize| -> [bool; 17] { std::array::from_fn(|i| i < count) };
+        let upto = |count: usize| -> [bool; 19] { std::array::from_fn(|i| i < count) };
 
+        assert_eq!(
+            of("1.7.3.0"),
+            line(upto(19)),
+            "1.7.3.0 keeps everything 1.7.2.0 has"
+        );
+        assert_eq!(
+            of("1.7.2.0"),
+            line(upto(19)),
+            "1.7.2.0 brings the pads played from their channel and the delete request"
+        );
+        assert_eq!(
+            of("1.7.1.0"),
+            line(upto(17)),
+            "counter-proof: 1.7.1.0 has neither"
+        );
         assert_eq!(
             of("1.6.9.0"),
             line(upto(17)),
@@ -774,6 +807,17 @@ mod tests {
         let features = features_for(Some("1.6.6.0"), None, None).render();
         assert!(features.contains(r#""full_backup":{"on":true,"since":"1.6.6.0""#));
         assert!(features.contains(r#""release_cap":{"on":true,"since":"1.6.6.0""#));
+    }
+
+    #[test]
+    fn test_feature_in_os_when_1_7_3_0_is_announced_returns_the_1_7_2_0_features_on() {
+        for name in ["pad_channel_in", "file_delete"] {
+            let on = |announced: &str| feature_in_os(Some(announced), None, name);
+
+            assert_eq!(on("1.7.3.0"), Some(true), "{name}");
+            assert_eq!(on("1.7.2.0"), Some(true), "{name}");
+            assert_eq!(on("1.7.1.0"), Some(false), "counter-proof, {name}");
+        }
     }
 
     #[test]
